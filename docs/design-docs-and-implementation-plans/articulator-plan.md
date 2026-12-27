@@ -1,8 +1,8 @@
 # Articulator implementation plan
 
-**Next step.** Finish A1 by testing the font menu, selection commands, and scrolling on a long note. Then implement local saves in A2. Start with a note that survives an immediate quit and relaunch.
+**Next step.** Compare shortlists that include the relevant Rayvel senses with the complete word list in B2. Keep the helper marked as fixed examples until real suggestions pass the quality checks. Finish font packaging and verify adjective and adverb controls.
 
-**Current state.** A native scratch editor runs with fixed examples. It has no persistence or inference. The earlier clarity trials predate this design. No retrieval or model comparison has run for v1.
+**Current state.** The native editor stores notes in `~/Library/Application Support/Articulator/Notes.sqlite`. It restores the last selected note. The earlier scratch prototype did not store notes. The editor runs independently of the word experiments.
 
 At every session start and after compaction, read [product decisions](articulator.md) and this plan. Check the current checkout before resuming. Update the next step and current state at each stopping point. Record new product decisions in the companion doc. Commit both with the work they describe.
 
@@ -20,7 +20,7 @@ Check a box only after recording how you verified it. For skipped work, record t
 - [x] Verify full Xcode. `make -C app toolchain` confirmed Xcode 27.3, completed first launch, Instruments templates, and XcodeGen. The Makefile selects `/Applications/Xcode.app` for this project.
 - [x] Generate a macOS project, shared app scheme, and UI test target from `project.yml`. `make -C app ui` built and launched the app. `testWritingAndPanels` passed typing, ⌘J, Down, Return, ⌘Z, and clicking the helper toolbar button to open and close the panel.
 - [x] Check the complete window with `make -C app capture`. Inspected the sidebar, both panes, and the focused writing layout. The native toolbar shares the traffic-light row. The in-process check passed rapid inspector reversal and the injected Reduce Motion path. Test physical clicks and the system setting separately.
-- [x] Run `make -C app verify` from the repository root. This compiled an optimized Swift executable and passed the in-process checks. Inspect `app/.build/editor.png` for the rendered window content. Use `make -C app run` to open a blank scratch note. The ignored `.build` directory holds generated files. The Makefile calls `swiftc` directly because the installed Command Line Tools had conflicting Swift package interfaces.
+- [x] Run `make -C app verify` from the repository root. Xcode builds a release app with GRDB. The checks use a disposable library. `make -C app capture` writes complete window images under `app/.build/`. `make -C app run` opens the release app with the real library.
 - [ ] Extend XCUITest to cover selection commands, resizing, and reopening with isolated storage. Include cancellation and offline cases as those features land.
 - [ ] Establish a release baseline before optimizing. Use signposts, Instruments Time Profiler, animation hitches, and Allocations. Measure launch to editable note, input to displayed text, scrolling, memory, and shortcut to visible result. Record hardware, build, fixture, power state, cache state, repetitions, median, and tail latency. Compare identical workloads and confirm the intended work finished.
 
@@ -40,9 +40,22 @@ The prototype offers installed fonts. This Mac listed Helvetica, Georgia, Kalam,
 
 ### A2. Save and reopen notes
 
-- [ ] Store notes and folders locally with GRDB. Confirm folder behavior. Verify that creating, moving, switching, and reopening notes preserves their text and location.
-- [ ] Save edits off the typing path. Flush pending changes on note switch and quit. Type, switch immediately, quit, and reopen. Simulate a failed save and verify that the draft remains recoverable and the failure is visible.
+- [x] Store notes and folders locally with GRDB. XCUITest created a folder, moved a note through its context menu, and checked the new location after relaunch. Another test switched notes, typed immediately after a sidebar click, quit, and confirmed both notes after relaunch.
+- [x] Save after a 300 ms typing pause. `make -C app verify` checked the persisted body, isolated undo history, a SQLite trigger that rejected a write, the visible warning, retry, and reopening through a second connection.
 - [ ] Check launch, typing, and scrolling with a long note on the target Mac. Use Instruments to look for main-thread work during saves and helper updates. Repeat with inference active after integration.
+
+### First release baseline
+
+`make -C app benchmark` on the M4 Pro on battery used a seeded 4,000-line note and seven fresh process launches with warm file caches. Each run checked editor focus, 40 insertions, 40 scroll steps, and the restored fixture. All passed. The benchmark writes local samples to `app/.build/baseline.json`.
+
+| Measurement | Median | 95th percentile | Range |
+| --- | ---: | ---: | ---: |
+| Process start to editable window and drawing submission | 253.98 ms | 274.05 ms | 251.46 to 274.05 ms |
+| Synthetic insertion through drawing submission | 1.81 ms | 2.05 ms | 1.55 to 6.88 ms |
+| Programmatic scroll through drawing submission | 1.73 ms | 1.95 ms | 1.38 to 3.20 ms |
+| Peak resident memory through the scroll sequence | 111.23 MiB | 111.41 MiB | 111.16 to 111.41 MiB |
+
+Drawing submission stops at `CATransaction.flush()`. Hardware input, display presentation, cold caches, and dropped frames remain unmeasured. The launch and memory percentiles are maxima for this small sample. A separate Time Profiler trace of `--verify` showed editor setup on the main thread. It did not establish the cause of tail latency. Collect an Animation Hitches trace before making claims about smoothness.
 
 ## Track B. Intelligence experiments
 
@@ -54,6 +67,10 @@ The prototype offers installed fonts. This Mac listed Helvetica, Georgia, Kalam,
 - [ ] Compare local options such as MLX and llama.cpp with approved hosted options. Record memory use and latency distributions, including median and 95th percentile, with sample counts. Verify cache reuse before attributing a gain to caching.
 
 ### B2. Find words first
+
+Run `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun swift experiments/words/trial.swift` on a Mac with Apple Intelligence. The pilot uses synthetic contexts and the local Foundation Models framework. Each run saves prompts and raw replies in an ignored results folder.
+
+The first trial compared an unaided control with all 926 unique word entries. All three adverb cases with the full list started with "blithely" and "glibly", even for an embarrassed smile. Reversing the list changed the answers and sometimes produced the wrong part of speech. The everyday case lost "delete" when the catalog was included. This is evidence against shipping this prompt. It is too small to choose a model or estimate quality.
 
 - [ ] Include incomplete sentences, uncommon entries, competing senses, everyday wording, and adjective and adverb requests. Pair identical sentence endings with different preceding lines. Include the **glibly** and **blithely** distinction from the product doc.
 - [ ] Run an unaided model as a control only. Compare supplying the whole word list, supplying short senses, and retrieving a shortlist. Test merging a separate Rayvel shortlist with general suggestions before ranking.

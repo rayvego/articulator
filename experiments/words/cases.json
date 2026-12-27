@@ -1,0 +1,8 @@
+[
+  {"id":"fluency","kind":"adverb","context":"He gave a polished answer that skipped the hardest part of the question. He spoke","target":"glibly"},
+  {"id":"carelessness","kind":"adverb","context":"He assumed everyone would be delighted. The possibility of hurting anyone never crossed his mind. He spoke","target":"blithely"},
+  {"id":"embarrassment","kind":"adverb","context":"He had spent ten minutes looking for the glasses on his head. When he finally noticed, he smiled","target":"sheepishly"},
+  {"id":"routine","kind":"adjective","context":"She signed off without even looking at the figures. The review was","target":"perfunctory"},
+  {"id":"evidence","kind":"adjective","context":"The only link between the cases was a first name that millions of people shared. The connection was","target":"tenuous"},
+  {"id":"everyday","kind":"verb","context":"I haven't touched those files in years. There's nothing to","target":"delete"}
+]
