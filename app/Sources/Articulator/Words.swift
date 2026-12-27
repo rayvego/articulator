@@ -18,9 +18,28 @@ struct Passage: Encodable, Sendable {
         before = String(text[..<selected.lowerBound].suffix(1200))
         description = String(text[selected])
         after = String(text[selected.upperBound...].prefix(240))
-        guard !(before + description + after).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw WordError.message("Write a few words or select a description first.")
+        let context = description.isEmpty ? before + after : description
+        let tokens = context.lowercased().split { !$0.isLetter }
+        guard tokens.contains(where: { !Self.isKeyMash(String($0)) }) else {
+            throw WordError.insufficientContext
         }
+    }
+
+    // Reject only clear patterns. Unfamiliar words, names and fragments are valid input.
+    private static func isKeyMash(_ token: String) -> Bool {
+        if ["jkl", "qwe", "asd", "zxc"].contains(token) { return true }
+        guard token.count >= 4, token.allSatisfy(\.isASCII) else { return false }
+        if Set(token).count == 1 { return true }
+        let rows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
+        if rows.contains(where: { $0.contains(token) || String($0.reversed()).contains(token) }) { return true }
+        if token.count >= 6 {
+            for length in 2...min(5, token.count / 2) where token.count.isMultiple(of: length) {
+                let part = String(token.prefix(length))
+                if String(repeating: part, count: token.count / length) == token,
+                   token.count / length >= 3 || rows.contains(where: { $0.contains(part) }) { return true }
+            }
+        }
+        return token.count >= 6 && !token.contains(where: { "aeiouy".contains($0) })
     }
 
     func insertion(_ word: String) -> String {
@@ -66,9 +85,13 @@ protocol WordProvider: Sendable {
 }
 
 enum WordError: LocalizedError {
+    case insufficientContext
     case message(String)
     var errorDescription: String? {
-        switch self { case .message(let message): message }
+        switch self {
+        case .insufficientContext: "Write a few words or select a description, then press ⌘J."
+        case .message(let message): message
+        }
     }
 }
 
@@ -122,7 +145,8 @@ struct Gemini: WordProvider {
                 ? "When intent is open, offer genuinely different interpretations, e.g. longing, comparison, motivation, distance, or relief as appropriate. Avoid lists of synonyms. Never force opposite emotions. If the context is specific, vary nuance within that meaning."
                 : "Every answer must retain the chosen expression's meaning here, including BOTH sides of mixed emotions. Prefer phrases over losing a nuance. Vary intensity, register and imagery within that sense. Avoid the excluded choices."
             task = """
-            Suggest eight distinct completions at the gap between before and after. The sentence may continue.
+            First check whether the passage provides meaningful language. If the selection is gibberish or the surrounding text gives no usable clue, return only NO_CONTEXT. Never interpret random typing as confusion or a request to decipher something. Ignore the word bank when assessing context. A meaningful description alone, short fragment, typo or uncommon word is valid.
+            Otherwise suggest eight distinct completions at the gap between before and after. The sentence may continue.
             If description is present, replace it with an expression for that idea. It is the writer's explanation, not text to continue. Preserve specific intent and uncertainty. An isolated description calls for a word or short phrase, not a sentence.
             \(scope) \(style)
             Read each option in place. Match grammar, tense, register and requested part of speech. After 'I felt' prefer adjectives and adjectival phrases. Consider the optional word bank alongside ordinary English. Ignore unsuitable entries. Never invent words.
@@ -210,6 +234,7 @@ struct Gemini: WordProvider {
                 buffer = done ? "" : lines.removeLast()
                 for raw in lines {
                     let word = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if emitted.isEmpty && word == "NO_CONTEXT" { throw WordError.insufficientContext }
                     guard word.count <= 64, word.contains(where: \.isLetter),
                           word.split(separator: " ").count <= 5,
                           word.allSatisfy({ $0.isLetter || " -'’".contains($0) }),

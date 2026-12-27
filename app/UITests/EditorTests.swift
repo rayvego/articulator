@@ -9,6 +9,11 @@ final class EditorTests: XCTestCase {
         app.launch()
         let draft = app.textViews["draft"]
         XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        draft.typeText("asdfasdf\n")
+        app.typeKey("j", modifierFlags: .command)
+        XCTAssertTrue(app.staticTexts["Write a few words or select a description, then press ⌘J."].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists)
+        app.typeKey("a", modifierFlags: .command)
         draft.typeText("a little sad")
         app.typeKey("a", modifierFlags: .command)
         app.typeKey("j", modifierFlags: .command)

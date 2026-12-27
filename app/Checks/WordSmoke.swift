@@ -10,6 +10,13 @@ struct WordSmoke {
     @MainActor static func check() async throws {
         guard let key = ProcessInfo.processInfo.environment["GEMINI_API_KEY"] else { exit(1) }
         let provider = Gemini(key: key, bank: try String(contentsOfFile: ".build/Rayvel.txt", encoding: .utf8))
+        let noise = "fjaskldj qopwueir"
+        let passage = try Passage(noise, range: NSRange(location: noise.utf16.count, length: 0))
+        do {
+            try await provider.stream(.suggestions(WordQuery(passage: passage, kind: .any, reach: .precise,
+                                                            anchor: nil, exclude: []))) { _ in exit(1) }
+            exit(1)
+        } catch WordError.insufficientContext { print("Declined random input") }
         func run(_ request: WordRequest) async throws -> [String] {
             var words: [String] = []
             try await provider.stream(request) { words.append($0) }

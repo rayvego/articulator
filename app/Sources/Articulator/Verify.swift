@@ -65,6 +65,19 @@ func verify(_ editor: Editor) async {
     let initial = width()
     check(window.toolbar?.visibleItems?.contains { $0.label == "Font" && $0.image != nil } == true)
     capture("notes")
+    for sample in ["asdfasdf\n", "qwerty", "!!!!!!", "klsjdfgh", "zzzzzz", "asdf jkl"] {
+        text.string = sample
+        text.setSelectedRange(NSRange(location: sample.utf16.count, length: 0))
+        key("j", command: true)
+        check(editor.lookup == nil && text.string == sample, "Unexpected request for \(sample)")
+        if sample == "asdfasdf\n" { capture("no-context") }
+        editor.dismiss()
+    }
+    for sample in ["I", "I feel", "wistful", "glibly", "你好"] {
+        check((try? Passage(sample, range: NSRange(location: sample.utf16.count, length: 0))) != nil, sample)
+    }
+    check((try? Passage("I felt asdfasdf", range: NSRange(location: 7, length: 8))) == nil)
+    text.string = ""
     let prefix = "It's more like a sense of "
     undo.beginUndoGrouping()
     text.insertText(prefix, replacementRange: text.selectedRange())

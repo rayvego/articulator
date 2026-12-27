@@ -28,6 +28,8 @@ Rank Rayvel and general vocabulary together for meaning, grammatical fit, and re
 
 At the cursor, ⌘J offers up to eight completions. When you select text first, ⌘J treats it as a description of what you mean. Accepting a choice replaces only that description. Escape leaves the note alone. Single words are preferred. Short phrases are welcome when they express the idea better.
 
+If the description or cursor context consists only of obvious keyboard mashing or punctuation, ask for more context locally. Gemini can also decline unclear input. Never interpret random typing as a request for words about confusion.
+
 When the feeling is ambiguous, cover several plausible interpretations. When context establishes the feeling, explore nuances within it. More like this explores a chosen sense without editing the note. Back restores the previous choices. Natural favors everyday phrasing, Precise defaults to the closest fit, and Adventurous allows unusual expressions. All three consider Rayvel and preserve grammar and intent.
 
 For example, "He explained the fix fluently but skipped the hard part" gives **glibly** a reason to appear. "He assumed without a second thought that everyone agreed" points toward **blithely**. Both entries occur in Rayvel. Use the distinction to test whether earlier lines affect the suggestions.

@@ -8,6 +8,7 @@ final class WordSession: ObservableObject {
         var selected = 0
         var meanings: [String: WordMeaning] = [:]
         var error: String?
+        var needsContext = false
         var current: String? { words.indices.contains(selected) ? words[selected] : nil }
     }
 
@@ -62,6 +63,9 @@ final class WordSession: ObservableObject {
                 }
                 guard !Task.isCancelled, let self else { return }
                 if self.page.words.isEmpty { self.page.error = "No new matches. Try another direction." }
+            } catch WordError.insufficientContext {
+                guard !Task.isCancelled else { return }
+                self?.page.needsContext = true
             } catch {
                 guard !Task.isCancelled else { return }
                 self?.page.error = error.localizedDescription
@@ -176,7 +180,9 @@ struct WordPanel: View {
                         ForEach(Array(session.page.words.enumerated()), id: \.element) { index, word in
                             row(index, word).id(word)
                         }
-                        if let error = session.page.error {
+                        if session.page.needsContext {
+                            Text(WordError.insufficientContext.localizedDescription)
+                        } else if let error = session.page.error {
                             Text(error).font(.callout).padding(.vertical, 8)
                             Button("Retry") { session.load(anchor: session.page.anchor) }
                         }

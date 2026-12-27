@@ -61,9 +61,12 @@ struct Helper: View {
 
     private var examples: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if command != nil { Text("Fixed examples").font(.subheadline.weight(.semibold)) }
+            if command == .clarity || command == .craft { Text("Fixed examples").font(.subheadline.weight(.semibold)) }
             switch command {
-            case nil, .words:
+            case .words:
+                Text("Find a word").font(.headline)
+                Text(WordError.insufficientContext.localizedDescription)
+            case nil:
                 Text("⌘J   Find a word")
                 Text("Place the cursor where a word belongs, or select a description to replace.").foregroundStyle(.secondary)
                 Text("Fixed examples").font(.subheadline.weight(.semibold))

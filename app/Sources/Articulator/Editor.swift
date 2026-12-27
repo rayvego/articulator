@@ -151,6 +151,8 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
                 lookup = session
                 helper.rootView = Helper(session: session)
                 session.load()
+            } catch WordError.insufficientContext {
+                helper.rootView = Helper(command: .words)
             } catch {
                 dismiss()
                 showError("Couldn’t find a word", error)
