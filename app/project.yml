@@ -1,0 +1,31 @@
+name: Articulator
+options:
+  deploymentTarget:
+    macOS: "26.0"
+settings:
+  GENERATE_INFOPLIST_FILE: YES
+  SWIFT_VERSION: "6.0"
+  CODE_SIGN_IDENTITY: "-"
+targets:
+  Articulator:
+    type: application
+    platform: macOS
+    sources: [Sources/Articulator]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: local.rayvego.Articulator
+  ArticulatorUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [UITests]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: local.rayvego.ArticulatorUITests
+      TEST_TARGET_NAME: Articulator
+    dependencies:
+      - target: Articulator
+schemes:
+  Articulator:
+    build:
+      targets:
+        Articulator: all
+    test:
+      targets: [ArticulatorUITests]

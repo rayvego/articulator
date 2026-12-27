@@ -8,8 +8,12 @@ final class App: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         editor.window.makeKeyAndOrderFront(nil)
         if verifying {
-            DispatchQueue.main.async {
-                verify(self.editor)
+            Task { @MainActor in
+                if CommandLine.arguments.contains("--capture") {
+                    NSApp.activate(ignoringOtherApps: true)
+                    try? await Task.sleep(for: .milliseconds(300))
+                }
+                await verify(self.editor)
                 NSApp.terminate(nil)
             }
         } else {

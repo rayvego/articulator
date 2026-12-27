@@ -8,9 +8,20 @@ private func check(_ passed: Bool, _ message: String = "", line: Int = #line) {
 }
 
 @MainActor
-func verify(_ editor: Editor) {
+func verify(_ editor: Editor) async {
     let text = editor.text
     let window = editor.window
+    func capture(_ name: String) {
+        guard CommandLine.arguments.contains("--capture") else { return }
+        window.displayIfNeeded()
+        CATransaction.flush()
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-xo", "-l", "\(window.windowNumber)", ".build/\(name).png"]
+        do { try process.run() } catch { print(error); exit(1) }
+        process.waitUntilExit()
+        check(process.terminationStatus == 0, "Window capture failed")
+    }
     guard let undo = text.undoManager else { exit(1) }
     // Synthetic keystrokes share one run loop turn. Give each edit its own event.
     undo.groupsByEvent = false
@@ -34,6 +45,8 @@ func verify(_ editor: Editor) {
         return text.enclosingScrollView?.frame.width ?? 0
     }
     let initial = width()
+    check(window.toolbar?.visibleItems?.contains { $0.label == "Font" && $0.image != nil } == true)
+    capture("notes")
     let prefix = "It's more like a sense of "
     undo.beginUndoGrouping()
     text.insertText(prefix, replacementRange: text.selectedRange())
@@ -41,6 +54,7 @@ func verify(_ editor: Editor) {
     check(width() == initial)
     key("j", command: true)
     check(width() < initial, "Helper did not open")
+    capture("both")
     guard let view = window.contentView, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
     view.cacheDisplay(in: view.bounds, to: image)
     guard let png = image.representation(using: .png, properties: [:]) else { exit(1) }
@@ -68,6 +82,7 @@ func verify(_ editor: Editor) {
     text.selectAll(nil)
     key("1", command: true)
     check(width() > initial && text.selectedRange() == selection)
+    capture("writing")
     key("2", command: true)
     window.setContentSize(NSSize(width: 900, height: 560))
     check(width() > 0 && text.selectedRange() == selection)
@@ -80,5 +95,20 @@ func verify(_ editor: Editor) {
     check(width() == expanded && text.string == prefix, "Stale word choices")
     editor.setFont("Georgia")
     check(text.font?.familyName == "Georgia" && text.string == prefix, "Font change")
-    print("Passed native editing, helper commands, undo, sidebar toggles, and resize")
+    guard let button = window.toolbar?.items.first(where: { $0.label == "Helper" }) else { exit(1) }
+    let fullWidth = width()
+    editor.activatePanel(button, event: .leftMouseUp, reduceMotion: true)
+    check(width() < fullWidth, "Reduced motion inspector")
+    editor.activatePanel(button, event: .leftMouseUp, reduceMotion: true)
+    check(width() == fullWidth, "Reduced motion dismissal")
+    if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        editor.activatePanel(button, event: .leftMouseUp, reduceMotion: false)
+        try? await Task.sleep(for: .milliseconds(90))
+        capture("reversing")
+        editor.activatePanel(button, event: .leftMouseUp, reduceMotion: false)
+        try? await Task.sleep(for: .milliseconds(350))
+        check(width() == fullWidth, "Panel reversal")
+        print("Passed mid-transition reversal")
+    }
+    print("Passed editing, undo, resize, panel commands and reduced motion")
 }

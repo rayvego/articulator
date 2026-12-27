@@ -10,11 +10,13 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     let text = NSTextView(usingTextLayoutManager: true)
     let window = NSWindow(
         contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
-        styleMask: [.titled, .closable, .miniaturizable, .resizable],
+        styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
         backing: .buffered, defer: false)
 
-    private let notes = NSHostingView(rootView: Notes())
-    private let helper = NSHostingView(rootView: Helper())
+    private let helper = NSHostingController(rootView: Helper())
+    private let split = NSSplitViewController()
+    private lazy var notes = NSSplitViewItem(sidebarWithViewController: NSHostingController(rootView: Notes()))
+    private lazy var inspector = NSSplitViewItem(inspectorWithViewController: helper)
     private var active: Assistance?
     private var target = NSRange()
     private var choices: [String] = []
@@ -25,13 +27,13 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         super.init()
         window.delegate = self
         window.isReleasedWhenClosed = false
-        window.title = "Articulator  ·  Scratch note (unsaved)"
-        window.titlebarAppearsTransparent = true
+        window.title = "Scratch note"
+        window.subtitle = "Unsaved"
+        window.toolbarStyle = .unified
+        window.titlebarSeparatorStyle = .none
         window.appearance = NSAppearance(named: .darkAqua)
         window.backgroundColor = NSColor(srgbRed: 20/255, green: 20/255, blue: 20/255, alpha: 1)
         window.minSize = NSSize(width: 820, height: 460)
-        window.center()
-
         let scroll = NSScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
@@ -42,7 +44,9 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         text.isVerticallyResizable = true
         text.autoresizingMask = [.width]
         text.textContainer?.widthTracksTextView = true
-        text.textContainerInset = NSSize(width: 42, height: 32)
+        text.textContainer?.lineFragmentPadding = 0
+        text.textContainerInset = NSSize(width: 20, height: 16)
+        text.setAccessibilityIdentifier("draft")
         text.font = NSFont(name: "Helvetica", size: 21)
         text.textColor = NSColor(srgbRed: 200/255, green: 200/255, blue: 200/255, alpha: 1)
         text.insertionPointColor = pink
@@ -50,27 +54,25 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         text.delegate = self
         scroll.documentView = text
 
-        let columns = NSStackView(views: [notes, scroll, helper])
-        notes.sizingOptions = []
-        helper.sizingOptions = []
-        columns.distribution = .fill
-        columns.orientation = .horizontal
-        columns.spacing = 0
-        columns.alignment = .height
-        notes.widthAnchor.constraint(equalToConstant: 190).isActive = true
-        helper.widthAnchor.constraint(equalToConstant: 270).isActive = true
-        helper.isHidden = true
-        let bar = NSHostingView(rootView: Bar(
-            toggleNotes: { [weak self] in self?.toggleNotes() },
-            font: { [weak self] name in self?.setFont(name) },
-            toggleHelper: { [weak self] in self?.toggleHelper() }))
-        let layout = NSStackView(views: [bar, columns])
-        layout.orientation = .vertical
-        layout.alignment = .width
-        layout.spacing = 0
-        layout.wantsLayer = true
-        layout.layer?.backgroundColor = window.backgroundColor.cgColor
-        window.contentView = layout
+        let page = NSViewController()
+        page.view = scroll
+        split.splitView.isVertical = true
+        notes.minimumThickness = 210
+        notes.maximumThickness = 320
+        notes.preferredThicknessFraction = 0.23
+        notes.canCollapse = true
+        inspector.canCollapse = true
+        inspector.isCollapsed = true
+        split.addSplitViewItem(notes)
+        split.addSplitViewItem(NSSplitViewItem(viewController: page))
+        split.addSplitViewItem(inspector)
+        window.contentViewController = split
+        window.setContentSize(NSSize(width: 1100, height: 720))
+        let toolbar = NSToolbar(identifier: "Writing")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        window.toolbar = toolbar
+        window.center()
         installMenu()
         window.initialFirstResponder = text
     }
@@ -81,18 +83,32 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         window.makeFirstResponder(text)
     }
 
-    @objc func toggleNotes() {
-        notes.isHidden.toggle()
+    private func setCollapsed(_ collapsed: Bool, for item: NSSplitViewItem, animated: Bool = false) {
+        if animated {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = collapsed ? 0.20 : 0.25
+                context.timingFunction = CAMediaTimingFunction(controlPoints: 0.32, 0.72, 0, 1)
+                item.animator().isCollapsed = collapsed
+            }
+        } else {
+            item.isCollapsed = collapsed
+        }
         window.makeFirstResponder(text)
     }
 
+    @objc func toggleNotes() { setCollapsed(!notes.isCollapsed, for: notes) }
+
     @objc func toggleHelper() {
-        if helper.isHidden {
-            helper.isHidden = false
-            window.makeFirstResponder(text)
-        } else {
-            dismiss()
+        toggleInspector(animated: false)
+    }
+
+    private func toggleInspector(animated: Bool) {
+        if inspector.isCollapsed {
+            active = nil
+            helper.rootView = Helper()
+            setCollapsed(false, for: inspector, animated: animated)
         }
+        else { dismiss(animated: animated) }
     }
 
     @objc func words() { show(.words) }
@@ -110,8 +126,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         active = command
         filter = .any
         refresh()
-        helper.isHidden = false
-        window.makeFirstResponder(text)
+        setCollapsed(false, for: inspector)
     }
 
     private func refresh() {
@@ -143,11 +158,10 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         text.breakUndoCoalescing()
     }
 
-    func dismiss() {
+    func dismiss(animated: Bool = false) {
         active = nil
-        helper.isHidden = true
-        helper.rootView = Helper()
-        window.makeFirstResponder(text)
+        setCollapsed(true, for: inspector, animated: animated)
+        if !animated { helper.rootView = Helper() }
     }
 
     func textDidChange(_ notification: Notification) {
@@ -159,11 +173,11 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     }
 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        if selector == #selector(NSResponder.cancelOperation(_:)), !helper.isHidden {
+        if selector == #selector(NSResponder.cancelOperation(_:)), !inspector.isCollapsed {
             dismiss()
             return true
         }
-        guard let active, !choices.isEmpty, !textView.hasMarkedText() else { return false }
+        guard !inspector.isCollapsed, let active, !choices.isEmpty, !textView.hasMarkedText() else { return false }
         switch selector {
         case #selector(NSResponder.moveDown(_:)): index = min(index + 1, choices.count - 1)
         case #selector(NSResponder.moveUp(_:)): index = max(index - 1, 0)
@@ -210,5 +224,77 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         }
         group("Window").addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         NSApp.mainMenu = menu
+    }
+}
+
+extension Editor: NSToolbarDelegate {
+    private static let library = NSToolbarItem.Identifier("Notes")
+    private static let format = NSToolbarItem.Identifier("Font")
+    private static let assistance = NSToolbarItem.Identifier("Helper")
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [Self.library, .sidebarTrackingSeparator, .flexibleSpace, Self.format,
+         .inspectorTrackingSeparator, Self.assistance]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier,
+                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        let item: NSToolbarItem
+        let symbol: String
+        switch id {
+        case Self.library, Self.assistance:
+            item = NSToolbarItem(itemIdentifier: id)
+            symbol = id == Self.library ? "sidebar.left" : "sidebar.right"
+            item.target = self
+            item.action = #selector(togglePanel(_:))
+            item.toolTip = id == Self.library ? "Toggle notes (⌘1)" : "Toggle helper (⌘2)"
+        case Self.format:
+            let picker = NSMenuToolbarItem(itemIdentifier: id)
+            picker.showsIndicator = false
+            let menu = NSMenu()
+            menu.autoenablesItems = false
+            menu.delegate = self
+            for family in ["Kalam", "Helvetica", "JetBrains Mono", "Manrope", "Inter", "Georgia"] {
+                let entry = menu.addItem(withTitle: family, action: #selector(selectFont(_:)), keyEquivalent: "")
+                entry.target = self
+                entry.isEnabled = NSFont(name: family, size: 21) != nil
+            }
+            picker.menu = menu
+            item = picker
+            item.toolTip = "Choose font"
+            symbol = "textformat"
+        default: return nil
+        }
+        item.label = id.rawValue
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: item.label)
+        return item
+    }
+
+    @objc private func togglePanel(_ sender: NSToolbarItem) {
+        activatePanel(sender, event: NSApp.currentEvent?.type,
+                      reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    }
+
+    func activatePanel(_ sender: NSToolbarItem, event: NSEvent.EventType?, reduceMotion: Bool) {
+        let animate = !reduceMotion && (event == .leftMouseUp || event == .leftMouseDown)
+        if sender.itemIdentifier == Self.library {
+            setCollapsed(!notes.isCollapsed, for: notes, animated: animate)
+        } else {
+            toggleInspector(animated: animate)
+        }
+    }
+}
+
+extension Editor: NSMenuDelegate {
+    @objc private func selectFont(_ sender: NSMenuItem) { setFont(sender.title) }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        for entry in menu.items {
+            entry.state = entry.title == text.font?.familyName ? .on : .off
+        }
     }
 }

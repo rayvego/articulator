@@ -13,39 +13,13 @@ enum WordKind: String, CaseIterable {
     }
 }
 
-struct Bar: View {
-    let toggleNotes: () -> Void
-    let font: (String) -> Void
-    let toggleHelper: () -> Void
-    var body: some View {
-        HStack(spacing: 18) {
-            Button("Notes", systemImage: "sidebar.left", action: toggleNotes)
-                .labelStyle(.iconOnly).help("Toggle notes  ⌘1")
-            Spacer()
-            Menu("Font") {
-                ForEach(["Kalam", "Helvetica", "JetBrains Mono", "Manrope", "Inter", "Georgia"], id: \.self) { name in
-                    Button(name) { font(name) }
-                        .disabled(NSFont(name: name, size: 21) == nil)
-                }
-            }.menuStyle(.borderlessButton).fixedSize()
-            Button("Helper", systemImage: "sidebar.right", action: toggleHelper)
-                .labelStyle(.iconOnly).help("Toggle helper  ⌘2")
-        }
-        .buttonStyle(.plain).foregroundStyle(.secondary)
-        .padding(.horizontal, 20).frame(maxWidth: .infinity).frame(height: 40)
-    }
-}
-
 struct Notes: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("Notes").foregroundStyle(.secondary)
-            Label("Scratch note", systemImage: "doc.text").foregroundStyle(Color(pink))
-            Spacer()
-            Text("Temporary · Unsaved").font(.caption).foregroundStyle(.secondary)
-        }
-        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .trailing) { Color.white.opacity(0.07).frame(width: 1) }
+        List(selection: .constant("scratch")) {
+            Section("Notes") {
+                Label("Scratch note", systemImage: "note.text").tag("scratch")
+            }
+        }.listStyle(.sidebar).tint(Color(pink))
     }
 }
 
@@ -59,7 +33,7 @@ struct Helper: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Fixed examples").font(.caption).foregroundStyle(.secondary)
+            Text("Fixed examples").font(.subheadline.weight(.semibold))
             switch command {
             case nil:
                 Text("⌘J   Find a word")
@@ -83,16 +57,16 @@ struct Helper: View {
                 }
                 ForEach(choices.indices, id: \.self) { i in
                     Button(choices[i]) { choose(i) }
-                        .buttonStyle(.plain).font(.title3)
+                        .buttonStyle(.plain).font(.title3.weight(i == index ? .semibold : .regular))
                         .foregroundStyle(i == index ? Color(pink) : Color.primary)
+                        .accessibilityAddTraits(i == index ? .isSelected : [])
                 }
                 Text(command == .words ? "↑ ↓  Choose     ↩  Insert" : "↩  Replace selection")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary.opacity(0.75))
             }
             Spacer()
-            Text("esc  Dismiss").font(.caption).foregroundStyle(.secondary)
+            Text("esc  Dismiss").font(.callout).foregroundStyle(.primary.opacity(0.75))
         }
         .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .leading) { Color.white.opacity(0.07).frame(width: 1) }
     }
 }

@@ -1,6 +1,6 @@
 # Articulator implementation plan
 
-**Next step.** Finish A1 by checking real keyboard shortcuts and font menus with XCUITest once full Xcode is ready. Check scrolling on a long note. Then implement local saves in A2. The word experiments can proceed independently.
+**Next step.** Complete the Xcode installation in the Mac App Store and finish first launch. Run `make -C app toolchain` and `make -C app ui`. Finish A1 by checking real shortcuts, the font menu, and scrolling on a long note. Then implement local saves in A2.
 
 **Current state.** A native scratch editor runs with fixed examples. It has no persistence or inference. The earlier clarity trials predate this design. No retrieval or model comparison has run for v1.
 
@@ -17,7 +17,9 @@ Check a box only after recording how you verified it. For skipped work, record t
 ## Development workflow
 
 - [x] Check the installed toolchain before starting. Swift compiled and ran a TextKit 2 selection edit. `xcodebuild -version` reported Command Line Tools only. `xcrun --find xctrace` failed.
-- [ ] Install full Xcode from Apple. Complete first launch and component setup. Select its developer directory with `DEVELOPER_DIR` if needed. Verify `xcodebuild -version`, `xcrun --find xctrace`, and `xcrun xctrace list templates` before UI automation or profiling. The first editor prototype can proceed without these.
+- [ ] Install full Xcode from Apple. The command-line App Store install failed with PackageKit error 201. The direct download requires Apple sign-in. The Makefile selects `/Applications/Xcode.app` when available. `make -C app toolchain` checks first launch, Instruments, and XcodeGen.
+- [x] Generate a macOS project, shared app scheme, and UI test target. Installed XcodeGen and ran `xcodegen generate` in `app/`. The project is generated from `project.yml`. Running the tests still requires full Xcode.
+- [x] Check the complete window with `make -C app capture`. Inspected the sidebar, both panes, and the focused writing layout. The native toolbar shares the traffic-light row. The in-process check passed rapid inspector reversal and the injected Reduce Motion path. Test physical clicks and the system setting separately.
 - [x] Run `make -C app verify` from the repository root. This compiled an optimized Swift executable and passed the in-process checks. Inspect `app/.build/editor.png` for the rendered window content. Use `make -C app run` to open a blank scratch note. The ignored `.build` directory holds generated files. The Makefile calls `swiftc` directly because the installed Command Line Tools had conflicting Swift package interfaces.
 - [ ] With Xcode, add an app scheme and XCUITest target. Run `xcodebuild test` against macOS. Check automation permissions for the actual test process. Launch with isolated storage, type, select, use shortcuts, resize, inspect screenshots, and reopen. Include cancellation and offline cases as those features land.
 - [ ] Establish a release baseline before optimizing. Use signposts, Instruments Time Profiler, animation hitches, and Allocations. Measure launch to editable note, input to displayed text, scrolling, memory, and shortcut to visible result. Record hardware, build, fixture, power state, cache state, repetitions, median, and tail latency. Compare identical workloads and confirm the intended work finished.

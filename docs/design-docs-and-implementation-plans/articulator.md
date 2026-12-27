@@ -48,6 +48,10 @@ For example, "He was remarkably confident for someone who was consistently wrong
 
 The center is a plain text editor. The left sidebar holds saved notes and folders. The right sidebar holds the helper. Both can collapse so the editor can occupy the window. Notes save locally and automatically.
 
+Use [Apple Notes on Mac](https://support.apple.com/guide/notes/welcome/mac) as the window reference. Place the notes toggle next to the window controls, the font menu under the Aa symbol, and the helper toggle on the right. Use native Liquid Glass toolbar items and full-height sidebar and inspector panes. Keep the title and controls in one row. Check the complete window whenever changing the layout.
+
+When clicked, each pane slides from its own edge and can reverse mid-transition. Use the drawer curve from `animate` with a 250 ms entrance and a 200 ms exit. Skip sliding for keyboard actions and Reduce Motion. Keep typing and word navigation immediate.
+
 Use one color scheme. The background is `#141414`, the text is `#C8C8C8`, and the accent is `#FF6B80`. Offer Kalam, Helvetica, JetBrains Mono, Manrope, Inter, and a serif. The exact serif remains open.
 
 ## Architecture and existing material
