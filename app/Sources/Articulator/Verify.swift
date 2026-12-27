@@ -1,0 +1,84 @@
+import AppKit
+
+private func check(_ passed: Bool, _ message: String = "", line: Int = #line) {
+    if !passed {
+        print("Verification failed at line \(line): \(message)")
+        exit(1)
+    }
+}
+
+@MainActor
+func verify(_ editor: Editor) {
+    let text = editor.text
+    let window = editor.window
+    guard let undo = text.undoManager else { exit(1) }
+    // Synthetic keystrokes share one run loop turn. Give each edit its own event.
+    undo.groupsByEvent = false
+    func key(_ characters: String, command: Bool = false) {
+        let codes: [String: UInt16] = ["j":38, "k":40, "l":37, "1":18, "2":19,
+                                      "\u{F701}":125, "\r":36, "\u{1b}":53]
+        guard let code = codes[characters], let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
+            modifierFlags: command ? .command : [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: characters,
+            charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code) else { exit(1) }
+        if command {
+            NSApp.mainMenu?.update()
+            check(NSApp.mainMenu?.performKeyEquivalent(with: event) == true, characters)
+        } else {
+            window.sendEvent(event)
+        }
+    }
+    func width() -> CGFloat {
+        window.contentView!.layoutSubtreeIfNeeded()
+        check(window.firstResponder === text, "Lost keyboard focus")
+        return text.enclosingScrollView?.frame.width ?? 0
+    }
+    let initial = width()
+    let prefix = "It's more like a sense of "
+    undo.beginUndoGrouping()
+    text.insertText(prefix, replacementRange: text.selectedRange())
+    undo.endUndoGrouping()
+    check(width() == initial)
+    key("j", command: true)
+    check(width() < initial, "Helper did not open")
+    guard let view = window.contentView, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
+    view.cacheDisplay(in: view.bounds, to: image)
+    guard let png = image.representation(using: .png, properties: [:]) else { exit(1) }
+    do { try png.write(to: URL(fileURLWithPath: ".build/editor.png")) }
+    catch { print(error); exit(1) }
+    key("\u{F701}")
+    undo.beginUndoGrouping()
+    key("\r")
+    undo.endUndoGrouping()
+    check(text.string == prefix + "futility", "Word insertion: \(text.string)")
+    undo.undo()
+    check(text.string == prefix, "Undo insertion: \(text.string)")
+    text.selectAll(nil)
+    let selection = text.selectedRange()
+    key("k", command: true)
+    key("\u{1b}")
+    check(width() == initial && text.selectedRange() == selection && text.string == prefix)
+    key("l", command: true)
+    undo.beginUndoGrouping()
+    key("\r")
+    undo.endUndoGrouping()
+    check(text.string == "It might help.")
+    undo.undo()
+    check(text.string == prefix)
+    text.selectAll(nil)
+    key("1", command: true)
+    check(width() > initial && text.selectedRange() == selection)
+    key("2", command: true)
+    window.setContentSize(NSSize(width: 900, height: 560))
+    check(width() > 0 && text.selectedRange() == selection)
+    key("2", command: true)
+    let expanded = width()
+    text.setSelectedRange(NSRange(location: 0, length: 0))
+    key("j", command: true)
+    check(width() < expanded)
+    text.setSelectedRange(NSRange(location: 1, length: 0))
+    check(width() == expanded && text.string == prefix, "Stale word choices")
+    editor.setFont("Georgia")
+    check(text.font?.familyName == "Georgia" && text.string == prefix, "Font change")
+    print("Passed native editing, helper commands, undo, sidebar toggles, and resize")
+}

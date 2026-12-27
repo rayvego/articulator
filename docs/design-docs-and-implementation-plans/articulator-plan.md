@@ -1,8 +1,8 @@
 # Articulator implementation plan
 
-**Next step.** Prototype the native editor with a working cursor, selection, and collapsible helper. Use fixed suggestions to test keyboard interaction before connecting a model. The word experiments can proceed independently.
+**Next step.** Finish A1 by checking real keyboard shortcuts and font menus with XCUITest once full Xcode is ready. Check scrolling on a long note. Then implement local saves in A2. The word experiments can proceed independently.
 
-**Current state.** Planning only. The earlier clarity trials predate this design. No native app, retrieval comparison, or model choice has been verified for v1.
+**Current state.** A native scratch editor runs with fixed examples. It has no persistence or inference. The earlier clarity trials predate this design. No retrieval or model comparison has run for v1.
 
 At every session start and after compaction, read [product decisions](articulator.md) and this plan. Check the current checkout before resuming. Update the next step and current state at each stopping point. Record new product decisions in the companion doc. Commit both with the work they describe.
 
@@ -18,7 +18,7 @@ Check a box only after recording how you verified it. For skipped work, record t
 
 - [x] Check the installed toolchain before starting. Swift compiled and ran a TextKit 2 selection edit. `xcodebuild -version` reported Command Line Tools only. `xcrun --find xctrace` failed.
 - [ ] Install full Xcode from Apple. Complete first launch and component setup. Select its developer directory with `DEVELOPER_DIR` if needed. Verify `xcodebuild -version`, `xcrun --find xctrace`, and `xcrun xctrace list templates` before UI automation or profiling. The first editor prototype can proceed without these.
-- [ ] Provide a repeatable local build and verification command. Exercise real editor controls with disposable text. Keep builds, screenshots, traces, and temporary notes out of Git.
+- [x] Run `make -C app verify` from the repository root. This compiled an optimized Swift executable and passed the in-process checks. Inspect `app/.build/editor.png` for the rendered window content. Use `make -C app run` to open a blank scratch note. The ignored `.build` directory holds generated files. The Makefile calls `swiftc` directly because the installed Command Line Tools had conflicting Swift package interfaces.
 - [ ] With Xcode, add an app scheme and XCUITest target. Run `xcodebuild test` against macOS. Check automation permissions for the actual test process. Launch with isolated storage, type, select, use shortcuts, resize, inspect screenshots, and reopen. Include cancellation and offline cases as those features land.
 - [ ] Establish a release baseline before optimizing. Use signposts, Instruments Time Profiler, animation hitches, and Allocations. Measure launch to editable note, input to displayed text, scrolling, memory, and shortcut to visible result. Record hardware, build, fixture, power state, cache state, repetitions, median, and tail latency. Compare identical workloads and confirm the intended work finished.
 
@@ -27,6 +27,10 @@ For each change, run the affected checks and inspect the result. Review the diff
 ## Track A. Native editor
 
 ### A1. Try the writing experience
+
+The in-process check used AppKit menu equivalents, synthetic arrow, Return, and Escape events, and the text view's undo manager. It verified insertion, replacement, undo, craft dismissal without changes, focus and selection on resize, sidebar toggles, stale choice dismissal, and changing to Georgia. The initial verifier crashed on an undo assertion and an invalid grouping attempt. It now reports failed checks with a nonzero exit and groups synthetic edits separately. This does not verify system keyboard routing or real event grouping.
+
+The prototype offers installed fonts. This Mac listed Helvetica, Georgia, Kalam, and JetBrains Mono. Inter and Manrope remain disabled when unavailable. No fonts ship in the prototype.
 
 - [ ] Create the Swift macOS app in `app/`. Embed an AppKit text view in SwiftUI. Apply the agreed colors and try the font choices. Check font availability and redistribution rights.
 - [ ] Show a note with both sidebars. Try each sidebar collapsed and both hidden. Confirm that resizing and helper updates preserve focus, cursor position, selection, and scroll position.
