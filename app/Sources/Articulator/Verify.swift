@@ -88,7 +88,32 @@ private func verifyVocabulary() throws {
 }
 
 @MainActor
+private final class HideOthersProbe: NSObject {
+    private var received = false
+    @objc func hideOtherApplications(_ sender: Any?) { received = true }
+
+    func verifyShortcut(in window: NSWindow) {
+        guard let menu = NSApp.mainMenu,
+              let item = menu.items.first?.submenu?.item(withTitle: "Hide Others"),
+              item.action == #selector(NSApplication.hideOtherApplications(_:)),
+              item.target === NSApp else {
+            check(false, "Missing native Hide Others command")
+            return
+        }
+        // Exercise AppKit key matching without rearranging the user's desktop.
+        item.target = self
+        defer { item.target = NSApp }
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command, .option],
+            timestamp: 0, windowNumber: window.windowNumber, context: nil,
+            characters: "˙", charactersIgnoringModifiers: "h", isARepeat: false, keyCode: 4)!
+        check(menu.performKeyEquivalent(with: event) && received, "⌥⌘H did not reach Hide Others")
+        print("Passed Hide Others shortcut routing")
+    }
+}
+
+@MainActor
 func verify(_ editor: Editor) async {
+    withExtendedLifetime(HideOthersProbe()) { $0.verifyShortcut(in: editor.window) }
     do { try verifyVocabulary() }
     catch { print("Vocabulary verification failed: \(error)"); exit(1) }
     let text = editor.text

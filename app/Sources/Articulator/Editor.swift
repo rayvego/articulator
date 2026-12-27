@@ -437,7 +437,14 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
             menu.addItem(withTitle: title, action: nil, keyEquivalent: "").submenu = submenu
             return submenu
         }
-        group("Articulator").addItem(withTitle: "Quit Articulator", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let app = group("Articulator")
+        app.addItem(withTitle: "Hide Articulator", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h").target = NSApp
+        let hideOthers = app.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+        hideOthers.keyEquivalentModifierMask = [.command, .option]
+        hideOthers.target = NSApp
+        app.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "").target = NSApp
+        app.addItem(.separator())
+        app.addItem(withTitle: "Quit Articulator", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let file = group("File")
         file.addItem(withTitle: "New Note", action: #selector(newNote), keyEquivalent: "n").target = self
         file.addItem(withTitle: "New Folder", action: #selector(newFolder), keyEquivalent: "N").target = self
