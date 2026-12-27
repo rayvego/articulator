@@ -14,7 +14,10 @@ targets:
   Articulator:
     type: application
     platform: macOS
-    sources: [Sources/Articulator]
+    sources:
+      - Sources/Articulator
+      - path: .build/Rayvel.txt
+        buildPhase: resources
     dependencies:
       - package: GRDB
         product: GRDB

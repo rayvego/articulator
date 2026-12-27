@@ -1,6 +1,22 @@
 import AppKit
 import GRDB
 
+struct FixtureWords: WordProvider {
+    func stream(_ request: WordRequest, receive: @escaping @MainActor @Sendable (String) -> Void) async throws {
+        switch request {
+        case .meaning: await receive("A feeling that your effort will change nothing.")
+        case .suggestions(let query):
+            if query.passage.before == "Offline fixture" { throw URLError(.notConnectedToInternet) }
+            if query.kind == .adverb { await receive("glibly"); return }
+            if query.kind == .adjective { await receive("wistful"); return }
+            let words = query.anchor == nil
+                ? ["resignation", "futility", "unease", "disquiet", "relief", "being left behind", "wonder", "longing"]
+                : ["helplessness", "powerlessness"]
+            for word in words { await receive(word) }
+        }
+    }
+}
+
 private func check(_ passed: Bool, _ message: String = "", line: Int = #line) {
     if !passed {
         print("Verification failed at line \(line): \(message)")
@@ -54,6 +70,9 @@ func verify(_ editor: Editor) async {
     undo.endUndoGrouping()
     check(width() == initial)
     key("j", command: true)
+    for _ in 0..<100 where editor.lookup?.loading == true { try? await Task.sleep(for: .milliseconds(5)) }
+    check(editor.lookup?.page.words.count == 8)
+    let firstLookup = editor.lookup
     check(width() < initial, "Helper did not open")
     capture("both")
     guard let view = window.contentView, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
@@ -68,6 +87,14 @@ func verify(_ editor: Editor) async {
     check(text.string == prefix + "futility", "Word insertion: \(text.string)")
     undo.undo()
     check(text.string == prefix, "Undo insertion: \(text.string)")
+    firstLookup?.insert("stale")
+    check(text.string == prefix, "Dismissed suggestion inserted")
+    key("j", command: true)
+    editor.lookup?.filter(.adjective)
+    editor.lookup?.filter(.adverb)
+    for _ in 0..<100 where editor.lookup?.loading == true { try? await Task.sleep(for: .milliseconds(5)) }
+    check(editor.lookup?.page.words == ["glibly"], "Stale filter results")
+    key("\u{1b}")
     text.selectAll(nil)
     let selection = text.selectedRange()
     key("k", command: true)
@@ -146,12 +173,21 @@ private func verifyLibrary(_ editor: Editor) async throws {
         text.undoManager?.endUndoGrouping()
     }
     replace(body)
+    editor.words()
+    let stale = editor.lookup
     editor.newNote()
+    stale?.insert("wrong note")
+    check(editor.lookup == nil && text.string.isEmpty, "Lookup survived note switch")
     let other = library.selected
     check(other != first && text.string.isEmpty && text.undoManager?.canUndo == false)
     try library.addFolder("Research")
     try library.move(first, to: "Research")
+    replace("Offline fixture")
+    editor.words()
+    for _ in 0..<100 where editor.lookup?.loading == true { try? await Task.sleep(for: .milliseconds(5)) }
+    check(editor.lookup?.page.error != nil && text.string == "Offline fixture", "Offline error")
     replace("Background save")
+    check(editor.lookup == nil, "Editing while offline")
     try await Task.sleep(for: .milliseconds(600))
     let saved = try await library.database.read { db in
         try String.fetchOne(db, sql: "SELECT body FROM note WHERE id = ?", arguments: [other])

@@ -34,6 +34,10 @@ For example, "He explained the fix fluently but skipped the hard part" gives **g
 
 Request a meaning for one suggestion to see just the sense that fits. For "a pointed observation", explain the implied criticism. Omit the senses about physical shape.
 
+Use ↑ and ↓ to choose, Tab for a meaning, → for related suggestions, ← to return, and Return to accept. The part of speech starts at Any on each lookup. The app remembers the last style.
+
+The first implementation requests Gemini 3.5 Flash. Before the first lookup, explain what Google receives and request a key. Keep it in memory unless the writer chooses Keychain. Each lookup sends up to 1,200 characters before and 240 after the target, and any selected description (maximum 2,000 UTF-16 units). Suggestions include the single-word Rayvel bank. Related suggestions add the chosen word and previous choices. Meanings send the passage and chosen expression only. Never send the source definitions or examples.
+
 ### Rewrite for clarity
 
 Select a sentence and ask for a clearer version. Review the result in the helper. Replace the selection only if you accept it. Undo restores the original.

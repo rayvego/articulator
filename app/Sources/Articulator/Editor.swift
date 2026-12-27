@@ -27,9 +27,10 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     private lazy var inspector = NSSplitViewItem(inspectorWithViewController: helper)
     private var active: Assistance?
     private var target = NSRange()
-    private var choices: [String] = []
-    private var index = 0
-    private var filter = WordKind.any
+    static let clarityExample = "It might help."
+    private(set) var lookup: WordSession?
+    private let access = WordAccess()
+    private var invocation = UUID()
 
     init(library: Library) throws {
         self.library = library
@@ -70,6 +71,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         notes.preferredThicknessFraction = 0.23
         notes.canCollapse = true
         inspector.canCollapse = true
+        inspector.minimumThickness = 278
         inspector.isCollapsed = true
         split.addSplitViewItem(notes)
         split.addSplitViewItem(NSSplitViewItem(viewController: page))
@@ -128,49 +130,63 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     func show(_ command: Assistance) {
         guard !text.hasMarkedText() else { return }
+        if active != nil { resetHelper() }
         target = text.selectedRange()
-        guard command == .words ? target.length == 0 : target.length > 0 else {
+        guard command == .words || target.length > 0 else {
             dismiss()
             NSSound.beep()
             return
         }
+        let token = UUID()
+        invocation = token
+        if command == .words {
+            do {
+                let passage = try Passage(text.string, range: target)
+                guard let provider = try access.provider() else { dismiss(); return }
+                let session = WordSession(passage: passage, provider: provider, preferences: library.preferences,
+                    focus: { [weak self] in
+                        guard let self else { return }
+                        self.window.makeFirstResponder(self.text)
+                    }, insert: { [weak self] word in self?.accept(passage.insertion(word), token: token) })
+                lookup = session
+                helper.rootView = Helper(session: session)
+                session.load()
+            } catch {
+                dismiss()
+                showError("Couldn’t find a word", error)
+                return
+            }
+        } else {
+            helper.rootView = Helper(command: command, choose: { [weak self] in
+                self?.accept(Self.clarityExample, token: token)
+            })
+        }
         active = command
-        filter = .any
-        refresh()
         setCollapsed(false, for: inspector)
     }
 
-    private func refresh() {
-        guard let active else { return }
-        index = 0
-        switch active {
-        case .words: choices = filter.examples
-        case .clarity: choices = ["It might help."]
-        case .craft: choices = []
-        }
-        render(active)
+    @objc private func configureWords() {
+        if active != nil { dismiss() }
+        do { try access.configure() }
+        catch { showError("Couldn’t update Gemini access", error) }
     }
 
-    private func render(_ command: Assistance) {
-        helper.rootView = Helper(command: command, choices: choices, index: index, filter: filter,
-            change: { [weak self] kind in
-                self?.filter = kind
-                self?.refresh()
-                self?.window.makeFirstResponder(self?.text)
-            }, choose: { [weak self] i in self?.accept(i) })
-    }
-
-    private func accept(_ i: Int) {
-        guard active != nil, text.selectedRange() == target, choices.indices.contains(i) else { return }
-        let replacement = choices[i]
+    private func accept(_ replacement: String, token: UUID) {
+        guard active != nil, invocation == token, text.selectedRange() == target, !text.hasMarkedText() else { return }
         dismiss()
         text.breakUndoCoalescing()
         text.insertText(replacement, replacementRange: target)
         text.breakUndoCoalescing()
     }
 
-    func dismiss(animated: Bool = false) {
+    private func resetHelper() {
+        lookup?.cancel()
+        lookup = nil
         active = nil
+    }
+
+    func dismiss(animated: Bool = false) {
+        resetHelper()
         setCollapsed(true, for: inspector, animated: animated)
         if !animated { helper.rootView = Helper() }
     }
@@ -195,15 +211,13 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
             dismiss()
             return true
         }
-        guard !inspector.isCollapsed, let active, !choices.isEmpty, !textView.hasMarkedText() else { return false }
-        switch selector {
-        case #selector(NSResponder.moveDown(_:)): index = min(index + 1, choices.count - 1)
-        case #selector(NSResponder.moveUp(_:)): index = max(index - 1, 0)
-        case #selector(NSResponder.insertNewline(_:)): accept(index); return true
-        default: return false
+        guard !inspector.isCollapsed, !textView.hasMarkedText() else { return false }
+        if let lookup { return lookup.handle(selector) }
+        if active == .clarity && selector == #selector(NSResponder.insertNewline(_:)) {
+            accept(Self.clarityExample, token: invocation)
+            return true
         }
-        render(active)
-        return true
+        return false
     }
 
     private func autosave() {
@@ -341,6 +355,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
             edit.addItem(withTitle: name, action: action, keyEquivalent: key)
         }
         let writing = group("Writing")
+        writing.addItem(withTitle: "Gemini Access…", action: #selector(configureWords), keyEquivalent: "").target = self
         for (name, action, key) in [
             ("Find a word", #selector(words), "j"), ("Rewrite for clarity", #selector(clarity), "l"),
             ("Find patterns", #selector(craft), "k"), ("Toggle notes", #selector(toggleNotes), "1"),

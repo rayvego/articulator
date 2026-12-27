@@ -2,6 +2,24 @@ import XCTest
 
 final class EditorTests: XCTestCase {
     @MainActor
+    func testCancelWordSetup() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
+        app.launchEnvironment["ARTICULATOR_TEST_SETUP"] = "1"
+        app.launch()
+        let draft = app.textViews["draft"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        draft.typeText("a little sad")
+        app.typeKey("a", modifierFlags: .command)
+        app.typeKey("j", modifierFlags: .command)
+        XCTAssertTrue(app.secureTextFields.firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.checkBoxes["Remember in Keychain"].exists)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(app.secureTextFields.firstMatch.waitForNonExistence(timeout: 2))
+        XCTAssertEqual(draft.value as? String, "a little sad")
+    }
+
+    @MainActor
     func testCreateFolderAndMoveNote() throws {
         let app = XCUIApplication()
         app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
@@ -63,9 +81,21 @@ final class EditorTests: XCTestCase {
         draft.click()
         draft.typeText("A sense of ")
         app.typeKey("j", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["futility"].waitForExistence(timeout: 3))
         app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.tab, modifierFlags: [])
+        XCTAssertTrue(app.staticTexts["A feeling that your effort will change nothing."].waitForExistence(timeout: 2))
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssertTrue(app.buttons["helplessness"].waitForExistence(timeout: 2))
+        app.typeKey(.leftArrow, modifierFlags: [])
         app.typeKey(.return, modifierFlags: [])
         XCTAssertEqual(draft.value as? String, "A sense of futility")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(draft.value as? String, "A sense of ")
+        app.typeKey("a", modifierFlags: .command)
+        app.typeKey("j", modifierFlags: .command)
+        app.buttons["being left behind"].click()
+        XCTAssertEqual(draft.value as? String, "being left behind ")
         app.typeKey("z", modifierFlags: .command)
         XCTAssertEqual(draft.value as? String, "A sense of ")
         let helper = app.toolbars.buttons["Helper"]

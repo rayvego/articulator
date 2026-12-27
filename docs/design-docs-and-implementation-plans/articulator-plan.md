@@ -1,8 +1,8 @@
 # Articulator implementation plan
 
-**Next step.** Review the shuffled lists in `experiments/words/results/review.html`. Use the writer's preferences to test one-request ranking with a reliable first choice and varying reach. Check grammar and spelling, especially on ordinary prompts. Repeat the leading approaches on unseen writing before integrating. Keep the app's helper marked as fixed examples.
+**Next step.** Tune word suggestions with feedback from real use. The writer prefers this to rating synthetic scenarios. Check grammar, diversity, and whether related choices retain mixed feelings. Measure shortcut to visible result in the app.
 
-**Current state.** The native editor stores notes in `~/Library/Application Support/Articulator/Notes.sqlite`. It restores the last selected note. The earlier scratch prototype did not store notes. The editor runs independently of the word experiments.
+**Current state.** The native editor stores notes in `~/Library/Application Support/Articulator/Notes.sqlite` and restores the last selected note. ⌘J uses Gemini with the Rayvel word bank. Clarity and craft still show fixed examples.
 
 At every session start and after compaction, read [product decisions](articulator.md) and this plan. Check the current checkout before resuming. Update the next step and current state at each stopping point. Record new product decisions in the companion doc. Commit both with the work they describe.
 
@@ -134,6 +134,10 @@ The first trial compared an unaided control with all 926 unique word entries. Al
 - [ ] Repeat the writing and persistence checks with real inference. Verify that no assistance runs before a shortcut and that craft never edits the note.
 - [ ] Review the finished behavior against the product doc. Move stable implementation facts to `docs/codebase-context/` and list any remaining work here.
 
-## Deferred
+## Word integration
 
-* **Contextual meanings.** Skipped for v1 at the writer's request. Revisit after word suggestions work reliably. Test that expanding a word shows only the sense used in the sentence.
+The writer brought contextual meanings into scope. `make -C app ui` uses an isolated provider. XCUITest exercised Tab, related choices, Back, insertion, selection replacement with a phrase, and undo. `make -C app capture` checked rapid filter changes, dismissal, note switching, a simulated offline error, writing after the error, rapid panel reversal and injected Reduce Motion. Inspected full windows with both panels open and closed. System Reduce Motion, VoiceOver, Keychain persistence across builds, and provider billing errors still need manual verification.
+
+`make -C app word-smoke` uses `GEMINI_API_KEY` for five live requests on synthetic text with the app’s Swift provider. The bundled bank contains 913 single words. Local notes are never used by this check.
+
+Flash-Lite often supplied near synonyms on open-ended passages. It returned “triumphantly desolate” for mixed feelings about someone else's progress. The same five checks with the Gemini 3.5 Flash endpoint returned a wider range from “envious” to “galvanized”, “bittersweet” for the selected description, and five new related expressions. Use Flash provisionally despite the higher latency observed in the earlier pilot. Some choices remain awkward in place. This small sample reflects developer judgment. Check more ambiguous contexts and measure actual app latency before settling the provider.
