@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="white" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#f4f4f7"/>
+    </linearGradient>
+    <linearGradient id="pink" x2="0" y2="1">
+      <stop stop-color="#ff7285"/><stop offset=".45" stop-color="#ff6b80"/><stop offset="1" stop-color="#ff5d74"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="close" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2"/></filter>
+    <path id="tile" d="M182 50 H330 Q360 50 377 53 C424 60 452 88 459 135 Q462 152 462 182 V330 Q462 360 459 377 C452 424 424 452 377 459 Q360 462 330 462 H182 Q152 462 135 459 C88 452 60 424 53 377 Q50 360 50 330 V182 Q50 152 53 135 C60 88 88 60 135 53 Q152 50 182 50Z"/>
+    <rect id="left" x="198" y="109" width="36" height="294" rx="18" transform="rotate(30 216 256)"/>
+    <rect id="right" x="278" y="109" width="36" height="294" rx="18" transform="rotate(-30 296 256)"/>
+    <rect id="bar" x="110" y="288" width="292" height="36" rx="18"/>
+    <g id="letter"><use xlink:href="#left"/><use xlink:href="#right"/><use xlink:href="#bar"/></g>
+    <clipPath id="up"><use xlink:href="#left"/></clipPath>
+    <clipPath id="cross"><use xlink:href="#bar"/></clipPath>
+  </defs>
+  <use xlink:href="#tile" fill="#101525" opacity=".2" y="5" filter="url(#soft)"/>
+  <use xlink:href="#tile" fill="url(#white)" stroke="#fff" stroke-width="1.3"/>
+  <use xlink:href="#letter" fill="#44668f" opacity=".31" y="14" x="2" filter="url(#soft)"/>
+  <use xlink:href="#letter" fill="#6080a1" opacity=".12" y="6" filter="url(#close)"/>
+  <use xlink:href="#letter" fill="url(#pink)"/>
+  <g fill="#ff395c">
+    <g clip-path="url(#up)"><use xlink:href="#right"/></g>
+    <g clip-path="url(#cross)"><use xlink:href="#left"/><use xlink:href="#right"/></g>
+  </g>
+</svg>
