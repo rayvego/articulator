@@ -26,11 +26,13 @@ Rayvel's uncommon vocabulary must have a chance to surface even when the model w
 
 Rank Rayvel and general vocabulary together for meaning, grammatical fit, and register. A common word can win. Never force a Rayvel result when none fits.
 
-**Experiment.** Let the writer choose how far the suggestions reach. Try Natural, Precise, and Adventurous. Keep grammar and intended meaning fixed at every level. Test whether the writer prefers different mixes before adding a setting. Keep a familiar first option in the exploratory mixes. The ordinary-only control is for evaluation. A production mode must still consider Rayvel.
+At the cursor, ⌘J offers up to eight completions. When you select text first, ⌘J treats it as a description of what you mean. Accepting a choice replaces only that description. Escape leaves the note alone. Single words are preferred. Short phrases are welcome when they express the idea better.
+
+When the feeling is ambiguous, cover several plausible interpretations. When context establishes the feeling, explore nuances within it. More like this explores a chosen sense without editing the note. Back restores the previous choices. Natural favors everyday phrasing, Precise defaults to the closest fit, and Adventurous allows unusual expressions. All three consider Rayvel and preserve grammar and intent.
 
 For example, "He explained the fix fluently but skipped the hard part" gives **glibly** a reason to appear. "He assumed without a second thought that everyone agreed" points toward **blithely**. Both entries occur in Rayvel. Use the distinction to test whether earlier lines affect the suggestions.
 
-**After v1.** Expanding a word should give only the sense that fits this sentence. In "a pointed observation", explain the implied criticism. Omit the senses about physical shape. The source of the explanation is open.
+Request a meaning for one suggestion to see just the sense that fits. For "a pointed observation", explain the implied criticism. Omit the senses about physical shape.
 
 ### Rewrite for clarity
 
