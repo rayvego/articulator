@@ -14,6 +14,8 @@ targets:
   Articulator:
     type: application
     platform: macOS
+    configFiles:
+      Release: Release.xcconfig
     sources:
       - Sources/Articulator
       - path: .build/Rayvel.txt

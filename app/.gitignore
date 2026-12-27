@@ -1,3 +1,4 @@
 .build/
 .swiftpm/
 Articulator.xcodeproj/
+LocalSigning.xcconfig

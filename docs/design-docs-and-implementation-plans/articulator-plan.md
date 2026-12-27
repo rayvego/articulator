@@ -16,6 +16,10 @@ Check a box only after recording how you verified it. For skipped work, record t
 
 ## Development workflow
 
+Release builds on this Mac use the “Articulator Local Development” identity in the login Keychain. Its user trust is limited to code signing. `app/Release.xcconfig` includes the ignored `app/LocalSigning.xcconfig` with `CODE_SIGN_STYLE = Manual` and `CODE_SIGN_IDENTITY` pinned to the certificate fingerprint. Keep that file across clean builds. Other Macs default to ad hoc signing. The certificate expires December 26, 2031.
+
+Verified that changing `CURRENT_PROJECT_VERSION` changed the code hash while preserving the designated requirement, and that `codesign --verify --strict` accepted the second build against the first requirement. Restored the normal release and ran `make -C app verify`. The existing Gemini item may require one “Always Allow” approval for this identity. No personal Keychain item was read during verification.
+
 - [x] Check the installed toolchain before starting. Swift compiled and ran a TextKit 2 selection edit. `xcodebuild -version` reported Command Line Tools only. `xcrun --find xctrace` failed.
 - [x] Verify full Xcode. `make -C app toolchain` confirmed Xcode 27.3, completed first launch, Instruments templates, and XcodeGen. The Makefile selects `/Applications/Xcode.app` for this project.
 - [x] Generate a macOS project, shared app scheme, and UI test target from `project.yml`. `make -C app ui` built and launched the app. `testWritingAndPanels` passed typing, ⌘J, Down, Return, ⌘Z, and clicking the helper toolbar button to open and close the panel.
