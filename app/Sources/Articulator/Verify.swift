@@ -93,7 +93,11 @@ func verify(_ editor: Editor) async {
     check(width() < expanded)
     text.setSelectedRange(NSRange(location: 1, length: 0))
     check(width() == expanded && text.string == prefix, "Stale word choices")
-    editor.setFont("Georgia")
+    guard let picker = window.toolbar?.items.compactMap({ $0 as? NSMenuToolbarItem }).first,
+          let entry = picker.menu.item(withTitle: "Georgia") else { exit(1) }
+    picker.menu.performActionForItem(at: picker.menu.index(of: entry))
+    picker.menu.update()
+    check(entry.state == .on, "Font checkmark")
     check(text.font?.familyName == "Georgia" && text.string == prefix, "Font change")
     guard let button = window.toolbar?.items.first(where: { $0.label == "Helper" }) else { exit(1) }
     let fullWidth = width()
@@ -111,4 +115,17 @@ func verify(_ editor: Editor) async {
         print("Passed mid-transition reversal")
     }
     print("Passed editing, undo, resize, panel commands and reduced motion")
+    let longNote = String(repeating: "A short line of text.\n", count: 4000)
+    text.string = longNote
+    let middle = NSRange(location: (longNote as NSString).length / 2, length: 5)
+    text.setSelectedRange(middle)
+    text.scrollRangeToVisible(middle)
+    window.displayIfNeeded()
+    let position = text.visibleRect.minY
+    check(position > 0, "Long note did not scroll")
+    key("1", command: true)
+    key("2", command: true)
+    _ = width()
+    check(text.selectedRange() == middle && abs(text.visibleRect.minY - position) < 1, "Scrolled selection moved")
+    print("Passed long note scroll and selection retention")
 }

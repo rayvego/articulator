@@ -80,6 +80,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     func setFont(_ name: String) {
         guard let font = NSFont(name: name, size: 21) else { return }
         text.font = font
+        window.toolbar?.items.first { $0.itemIdentifier == Self.format }?.toolTip = "Font: \(name)"
         window.makeFirstResponder(text)
     }
 

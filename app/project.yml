@@ -1,4 +1,8 @@
 name: Articulator
+packages:
+  GRDB:
+    url: https://github.com/groue/GRDB.swift.git
+    exactVersion: 7.12.1
 options:
   deploymentTarget:
     macOS: "26.0"
@@ -11,6 +15,9 @@ targets:
     type: application
     platform: macOS
     sources: [Sources/Articulator]
+    dependencies:
+      - package: GRDB
+        product: GRDB
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: local.rayvego.Articulator
   ArticulatorUITests:

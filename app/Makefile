@@ -1,17 +1,18 @@
-binary = .build/Articulator
-sources = $(wildcard Sources/Articulator/*.swift)
+bundle = .build/DerivedData/Build/Products/Release/Articulator.app
+binary = $(bundle)/Contents/MacOS/Articulator
+build = xcodebuild -quiet -project Articulator.xcodeproj -scheme Articulator -destination 'platform=macOS' -derivedDataPath .build/DerivedData
 ifneq ($(wildcard /Applications/Xcode.app/Contents/Developer),)
 export DEVELOPER_DIR ?= /Applications/Xcode.app/Contents/Developer
 endif
 
-.PHONY: run verify capture ui toolchain
-run: $(binary)
-	$(binary)
+.PHONY: run verify capture ui toolchain release project
+run: release
+	open $(bundle)
 
-verify: $(binary)
+verify: release
 	$(binary) --verify
 
-capture: $(binary)
+capture: release
 	$(binary) --verify --capture
 
 toolchain:
@@ -21,10 +22,11 @@ toolchain:
 	xcrun xctrace list templates
 	xcodegen --version
 
-ui: toolchain
+project:
 	xcodegen generate
-	xcodebuild -project Articulator.xcodeproj -scheme Articulator -destination 'platform=macOS' -derivedDataPath .build/DerivedData test
 
-$(binary): $(sources) Makefile
-	mkdir -p .build
-	xcrun swiftc -swift-version 6 -O $(sources) -o $@
+ui: project
+	$(build) test
+
+release: project
+	$(build) -configuration Release build

@@ -48,6 +48,14 @@ For example, "He was remarkably confident for someone who was consistently wrong
 
 The center is a plain text editor. The left sidebar holds saved notes and folders. The right sidebar holds the helper. Both can collapse so the editor can occupy the window. Notes save locally and automatically.
 
+### Local notes
+
+Open the last selected note at launch. Start with a blank note on first use. Use the first nonempty line for the title and show "New Note" when blank. Create a note with ⌘N or the compose button. By default it belongs to the current folder. Keep one level of folders and a general Notes section. Use the note's context menu to move it. Defer deletion until there is a recovery path.
+
+The editor owns unsaved text. After a typing pause, send a snapshot to the serial SQLite writer. Before switching notes or quitting, finish saving the latest text. If the write fails, keep the draft open, show an error, and allow retry with ⌘S. Never let undo from one note change another. Use one font preference across notes.
+
+### Window and typography
+
 Use [Apple Notes on Mac](https://support.apple.com/guide/notes/welcome/mac) as the window reference. Place the notes toggle next to the window controls, the font menu under the Aa symbol, and the helper toggle on the right. Use native Liquid Glass toolbar items and full-height sidebar and inspector panes. Keep the title and controls in one row. Check the complete window whenever changing the layout.
 
 When clicked, each pane slides from its own edge and can reverse mid-transition. Use the drawer curve from `animate` with a 250 ms entrance and a 200 ms exit. Skip sliding for keyboard actions and Reduce Motion. Keep typing and word navigation immediate.
@@ -84,7 +92,6 @@ Keep verification data separate from personal notes. Report which checks ran, wh
 
 * Try `⌘J` for words, `⌘L` for clarity, and `⌘K` for craft. Check native shortcut conflicts. Try arrow keys, Return to insert, and Escape to dismiss. Decide how to request a part of speech in the prototype.
 * Disable selection commands without a selection. Discard stale results if the target changes. Show a retry option on failure. If Rayvel is unavailable, disclose the limitation before offering general vocabulary alone.
-* Start with one app-wide font preference. Decide folder depth and note deletion behavior before implementing those controls.
 * Decide what note text and Rayvel material may leave the Mac before testing hosted providers with private data.
 
 No model, vector database, prompt format, or latency threshold is settled. Keyword or vector similarity alone can miss a structural opportunity. Compare retrieval against a model that can see the whole pattern catalog before narrowing the search.
