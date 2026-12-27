@@ -1,0 +1,2 @@
+Suggest the next word at the cursor. Read the earlier lines for the intended meaning, emotion and tone. Imagine each option inserted directly after the final word. Prefer a precise familiar word over a fancy near miss. The sentence can continue. If vocabulary is supplied, consider it alongside all of English. Use it only where it fits.
+Return exactly five distinct single words in the requested part of speech, best fit first. One lowercase word per line. No numbers, punctuation, definitions or commentary.

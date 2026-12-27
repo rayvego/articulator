@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Articulator · Word review</title>
+<style>
+  :root {color-scheme:dark; font:16px/1.5 system-ui; background:#141414; color:#c8c8c8}
+  body {max-width:52rem;margin:5vh auto;padding:0 1rem}
+  header,footer {display:flex;align-items:center;justify-content:space-between;gap:1rem}
+  small,header {color:#aaa}
+  h1 {font:400 clamp(22px,3vw,30px)/1.45 Georgia,serif; color:#eee}
+  h1.prompt::after {content:" │";color:#ff6b80}
+  button {padding:.55rem .8rem; border:1px solid #494949;border-radius:.6rem;background:#222;
+    font:inherit;cursor:pointer;color:inherit}
+  button:hover {background:#333}
+  button:focus-visible {outline:2px solid #ff6b80}
+  button[aria-pressed=true] {background:#382126;border-color:#ff6b80;color:#fff}
+  main {display:grid;gap:.5rem;margin:1rem 0}
+  main button {text-align:left}
+  button:disabled {opacity:.45;cursor:default}
+  b {color:#ff6b80;font-weight:500}
+  a {color:#ff9cac}
+</style>
+<header><b>Articulator</b><span id="count"></span></header>
+<h1 id="sentence" aria-live="polite"></h1>
+<div id="hint"></div>
+<main></main>
+<footer><button id="back">Previous</button><button id="next">Next</button></footer>
+<script>
+const questions = /*QUESTIONS*/[];
+const picks = questions.map(()=>new Set());
+let i=0;
+const get = s=>document.querySelector(s);
+function render(){
+  const q=questions[i], list=get('main');
+  list.replaceChildren();
+  get('#sentence').classList.toggle('prompt',!!q);
+  get('#back').disabled=i===0;
+  get('#next').hidden=!q;
+  if(!q){
+    get('#count').textContent='Complete';
+    get('#sentence').textContent='Your choices';
+    get('#hint').textContent='Number of prompts where you picked each list. Identical lists share credit.';
+    const totals={};
+    questions.forEach((question,n)=>question.choices.forEach((c,j)=>c.labels.forEach(label=>{
+      totals[label]=(totals[label]||0)+Number(picks[n].has(j));
+    })));
+    for(const [name,score] of Object.entries(totals).sort((a,b)=>b[1]-a[1])){
+      const line=document.createElement('div');line.textContent=`${score}   ${name}`;list.append(line);
+    }
+    const descriptions={
+      'Natural':'Ordinary vocabulary without a word bank.',
+      'Precise':'Keep the natural first choice and add up to one new Rayvel option.',
+      'Adventurous':'Keep the natural first choice and add up to three new Rayvel options.',
+      'Full list':'Let the model rank ordinary English and the full word bank together.'
+    };
+    for(const [name,text] of Object.entries(descriptions)){
+      if(!(name in totals))continue;
+      const line=document.createElement('small');line.textContent=`${name}: ${text}`;list.append(line);
+    }
+    const link=document.createElement('a');link.textContent='Save my choices';
+    link.href=URL.createObjectURL(new Blob([JSON.stringify(questions.map((question,n)=>({
+      context:question.context, picks:[...picks[n]].map(j=>question.choices[j])
+    })),null,2)],{type:'application/json'}));link.download='word-review.json';list.append(link);
+    return;
+  }
+  get('#count').textContent=`${i+1} of ${questions.length} · ${q.kind}`;
+  get('#sentence').textContent=q.context;
+  get('#hint').textContent='Which lists would help you keep writing? Pick any, or skip if none fit.';
+  q.choices.forEach(({words},j)=>{
+    const button=document.createElement('button');
+    button.textContent=words.join('   ·   ');
+    button.setAttribute('aria-pressed',picks[i].has(j));
+    button.onclick=()=>{
+      if(!picks[i].delete(j))picks[i].add(j);
+      button.setAttribute('aria-pressed',picks[i].has(j));
+      get('#next').textContent=i===questions.length-1?'Reveal results':picks[i].size?'Next':'Next / skip';
+    };
+    list.append(button);
+  });
+  get('#next').textContent=i===questions.length-1?'Reveal results':picks[i].size?'Next':'Next / skip';
+}
+get('#back').onclick=()=>{i--;render()};
+get('#next').onclick=()=>{i++;render()};
+render();
+</script>
+</html>

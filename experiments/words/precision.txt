@@ -1,0 +1,3 @@
+Find the next word a writer is reaching for. The last sentence stops at the cursor. It may continue after your word.
+First identify the most natural completion from ordinary English. Consider alternatives from your own vocabulary and any supplied word bank. The bank is optional and contains unrelated words, spelling errors and other parts of speech. Reject every candidate that would change the intended meaning or sound awkward when read in place. Rank by fit, never by rarity or source. Keep the obvious word first when it fits best.
+Output only five different real English words of the requested part of speech. One lowercase word per line. No numbering, phrases or explanations.

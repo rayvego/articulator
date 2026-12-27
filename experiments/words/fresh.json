@@ -1,0 +1,14 @@
+[
+  {"id":"abrupt","kind":"adverb","context":"I had barely finished my question before he cut me off with a curt no. He answered","target":"brusquely"},
+  {"id":"cover","kind":"adverb","context":"His official reason for visiting was the conference. He really wanted to see his daughter. He was there","target":"ostensibly"},
+  {"id":"cheerful","kind":"adverb","context":"He was in a wonderfully good mood, laughing as he shook every hand. He greeted them","target":"jovially"},
+  {"id":"shallow","kind":"adjective","context":"The solution sounds clever until you think about the cost. It makes a very hard problem look trivial. It's a bit too","target":"facile"},
+  {"id":"reserved","kind":"adjective","context":"She was happy to talk about work but gave almost nothing away about her family. On personal matters she was","target":"reticent"},
+  {"id":"clearname","kind":"verb","context":"The new footage will prove that he didn't steal anything. After all these years, it might finally","target":"vindicate"},
+  {"id":"save","kind":"verb","context":"The rest of the boat was a wreck. We went back to see what we could","target":"salvage"},
+  {"id":"deadline","kind":"verb","context":"The report is due at noon and nobody has started. We need to ask for more time. Can we","target":"extend"},
+  {"id":"closed","kind":"adjective","context":"The bakery shuts at six and it's already eight. By the time we arrive it will be","target":"closed"},
+  {"id":"temperature","kind":"adjective","context":"She put the soup straight on the table from the boiling pot. Careful, it's still","target":"hot"},
+  {"id":"temperature2","kind":"adjective","context":"The soup has been in the fridge all night and I forgot to heat it. Sorry, it's still","target":"cold"},
+  {"id":"empty","kind":"verb","context":"I've checked the recycle bin. It was emptied yesterday and there are no backups. There's nothing to","target":"restore"}
+]

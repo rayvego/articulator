@@ -4,5 +4,15 @@
   {"id":"embarrassment","kind":"adverb","context":"He had spent ten minutes looking for the glasses on his head. When he finally noticed, he smiled","target":"sheepishly"},
   {"id":"routine","kind":"adjective","context":"She signed off without even looking at the figures. The review was","target":"perfunctory"},
   {"id":"evidence","kind":"adjective","context":"The only link between the cases was a first name that millions of people shared. The connection was","target":"tenuous"},
-  {"id":"everyday","kind":"verb","context":"I haven't touched those files in years. There's nothing to","target":"delete"}
+  {"id":"everyday","kind":"verb","context":"I haven't touched those files in years. There's nothing to","target":"delete"},
+  {"id":"absorption","kind":"adjective","context":"Nobody moved, even when the fire alarm went off next door. As she told the story, the children were","target":"rapt"},
+  {"id":"pretend","kind":"verb","context":"Everyone knows about the surprise party except the person throwing it. When I walk in I will have to","target":"feign"},
+  {"id":"calm","kind":"noun","context":"Winning and losing left her just as calm. She took the news with remarkable","target":"equanimity"},
+  {"id":"longing","kind":"adjective","context":"When she saw the old photos, she wished she could spend just one more summer there. She sounded","target":"wistful"},
+  {"id":"disbelief","kind":"adjective","context":"The ticket was free but the service charge was five hundred dollars. She asked me twice whether I was joking. She sounded","target":"incredulous"},
+  {"id":"ordinary","kind":"verb","context":"I checked the wall twice. The nails are already gone and it's completely blank. There's nothing to","target":"remove"},
+  {"id":"more-like","kind":"noun","context":"I wouldn't call it fear. It's that vague sense that something isn't quite right. It's more like","target":"unease"},
+  {"id":"more-like-good","kind":"noun","context":"I thought I'd feel triumphant when the case closed. Instead, I can finally breathe again. It's more like","target":"relief"},
+  {"id":"simple","kind":"adjective","context":"The weather report says it will be below freezing tonight. Bring a coat. It's going to be","target":"cold"},
+  {"id":"specific","kind":"verb","context":"The route was safe only at low tide. Before setting out, they sent a scout ahead to","target":"check"}
 ]

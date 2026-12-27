@@ -1,6 +1,6 @@
 # Articulator implementation plan
 
-**Next step.** Compare shortlists that include the relevant Rayvel senses with the complete word list in B2. Keep the helper marked as fixed examples until real suggestions pass the quality checks. Finish font packaging and verify adjective and adverb controls.
+**Next step.** Review the shuffled lists in `experiments/words/results/review.html`. Use the writer's preferences to test one-request ranking with a reliable first choice and varying reach. Check grammar and spelling, especially on ordinary prompts. Repeat the leading approaches on unseen writing before integrating. Keep the app's helper marked as fixed examples.
 
 **Current state.** The native editor stores notes in `~/Library/Application Support/Articulator/Notes.sqlite`. It restores the last selected note. The earlier scratch prototype did not store notes. The editor runs independently of the word experiments.
 
@@ -68,11 +68,48 @@ Drawing submission stops at `CATransaction.flush()`. Hardware input, display pre
 
 ### B2. Find words first
 
+#### Second pilot, December 27
+
+The synthetic pilot used 16 prompts and 12 fresh prompts. The fresh prompts were unseen when the initial instructions were written. Each example has one reference word. A match is a retrieval check. Other completions can be equally useful. The ranking criteria for the writer are meaning, grammatical fit, voice, and whether any choice helps them continue.
+
+Apple English sentence embeddings ranked local senses, words, and examples by maximum cosine similarity. The top 32 contained only one of nine target words on the initial set. The local grammatical filter retained seven of nine. It also dropped valid words such as "feign". Keep both as experimental controls. No vector database is needed for this test.
+
+The original Gemini 3.5 Flash-Lite prompt returned five distinct words on all 28 examples with and without the 913 single-word entries. With the list, it returned 15 of 16 Rayvel targets in the top five, versus eight unaided. Both returned 10 of 12 general targets. The overall first choice matched the reference on 12 of 28 prompts with the list and 13 without. Inspect individual outputs for invented words and grammatical errors.
+
+| Flash-Lite input | First complete word, median | 95th percentile | Range | Five words, median |
+| --- | ---: | ---: | ---: | ---: |
+| Full single-word list | 605 ms | 1,082 ms | 438 to 1,799 ms | 630 ms |
+| No list | 558 ms | 1,026 ms | 419 to 1,107 ms | 583 ms |
+
+Each row uses one streaming request per prompt across two batches. The timer starts before HTTP submission and stops at a complete alphabetic line or a final stop. It excludes app rendering. Connection and provider cache states varied. Only two full-list requests beat 500 ms. The spread exceeds the median difference. Repeat matched runs before claiming a speed difference.
+
+On the first 16 full-list prompts, the model returned as Gemini 3.6 Flash found all nine Rayvel targets but missed several everyday ones. Apple's on-device model returned one of nine. The fresh stricter prompt produced incomplete lists on all 12 Gemini 2.5 Flash-Lite calls. Gemini 3.1 Flash-Lite completed those cases. No provider is selected.
+
+Three style instructions alone produced misses such as "balmy" for a freezing night. An offline alternative combines existing lists. It reserves the unaided first word and tries up to one or three additional Rayvel words. Identical lists share credit. This is a preference test, with no measured runtime for a two-request product. The review has no external dependencies. Save choices on the final screen.
+
+To reproduce from the repository root, use Xcode, Python with `requests`, and an environment-only `GEMINI_API_KEY` for cloud calls. The cloud runner sends synthetic prompts and single-word entries. Keep the local glosses and source examples off the network. Use new run names for new trials. Source library revision was `6329286`.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+cd experiments/words
+xcrun swift prepare.swift
+xcrun swift local.swift apple-pilot
+python3 cloud.py google-pilot
+python3 cloud.py fresh-original --fresh --models gemini-3.5-flash-lite --modes control all
+python3 cloud.py fresh-precision --fresh --models gemini-3.5-flash-lite gemini-3.1-flash-lite gemini-2.5-flash-lite --modes all --styles precision
+python3 cloud.py style-pilot --models gemini-3.5-flash-lite --modes all --styles natural precise adventurous
+python3 cloud.py pos-pilot --models gemini-3.5-flash-lite --modes pos
+python3 report.py google-pilot fresh-original --blend
+python3 -m unittest
+```
+
+#### First pilot
+
 Run `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun swift experiments/words/trial.swift` on a Mac with Apple Intelligence. The pilot uses synthetic contexts and the local Foundation Models framework. Each run saves prompts and raw replies in an ignored results folder.
 
 The first trial compared an unaided control with all 926 unique word entries. All three adverb cases with the full list started with "blithely" and "glibly", even for an embarrassed smile. Reversing the list changed the answers and sometimes produced the wrong part of speech. The everyday case lost "delete" when the catalog was included. This is evidence against shipping this prompt. It is too small to choose a model or estimate quality.
 
-- [ ] Include incomplete sentences, uncommon entries, competing senses, everyday wording, and adjective and adverb requests. Pair identical sentence endings with different preceding lines. Include the **glibly** and **blithely** distinction from the product doc.
+- [x] Ran incomplete sentences, uncommon entries, everyday wording, adjectives, and adverbs. Checked matching endings for **glibly** and **blithely**, **relief** and **unease**, and **hot** and **cold**. Add explicit competing senses of the same word before promotion.
 - [ ] Run an unaided model as a control only. Compare supplying the whole word list, supplying short senses, and retrieving a shortlist. Test merging a separate Rayvel shortlist with general suggestions before ranking.
 - [ ] For each missed target, inspect whether the candidate reached the ranker and where it placed. Separate retrieval misses from ranking errors. Verify that a useful uncommon word can surface when the control omits it. Check that irrelevant rare words stay out.
 - [ ] Judge whether the writer would use any of the first five choices. Time the first usable choice and the first five from invocation, including retrieval. Record incomplete lists separately. Choose the fastest approach that meets the quality bar.
