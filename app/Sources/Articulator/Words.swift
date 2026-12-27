@@ -18,8 +18,11 @@ struct Passage: Encodable, Sendable {
         before = String(text[..<selected.lowerBound].suffix(1200))
         description = String(text[selected])
         after = String(text[selected.upperBound...].prefix(240))
-        if forClarity && description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            throw WordError.insufficientContext
+        if forClarity {
+            guard !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw WordError.insufficientContext
+            }
+            return
         }
         let context = description.isEmpty ? before + after : description
         let tokens = context.lowercased().split { !$0.isLetter }
