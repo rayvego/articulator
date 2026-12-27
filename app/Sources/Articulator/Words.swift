@@ -11,13 +11,16 @@ enum Reach: String, CaseIterable, Sendable {
 struct Passage: Encodable, Sendable {
     let before, description, after: String
 
-    init(_ text: String, range: NSRange) throws {
+    init(_ text: String, range: NSRange, forClarity: Bool = false) throws {
         guard let selected = Range(range, in: text), range.length <= 2000 else {
-            throw WordError.message("Select a shorter description and try again.")
+            throw WordError.message(forClarity ? "Select a shorter passage and try again." : "Select a shorter description and try again.")
         }
         before = String(text[..<selected.lowerBound].suffix(1200))
         description = String(text[selected])
         after = String(text[selected.upperBound...].prefix(240))
+        if forClarity && description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            throw WordError.insufficientContext
+        }
         let context = description.isEmpty ? before + after : description
         let tokens = context.lowercased().split { !$0.isLetter }
         guard tokens.contains(where: { !Self.isKeyMash(String($0)) }) else {
@@ -76,6 +79,7 @@ struct WordMeaning: Decodable, Equatable, Sendable {
 }
 
 enum WordRequest: Sendable {
+    case clarity(Passage)
     case suggestions(WordQuery)
     case meaning(Passage, String)
 }
@@ -108,7 +112,8 @@ struct Gemini: WordProvider {
     let bank: String
     static let vocabulary = (try? Bundle.main.url(forResource: "Rayvel", withExtension: "txt")
         .map { try String(contentsOf: $0, encoding: .utf8) }) ?? ""
-    private static let endpoint = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:streamGenerateContent?alt=sse")!
+    enum Model: String { case flash = "gemini-3.5-flash", lite = "gemini-3.5-flash-lite" }
+    var model: Model = .flash
 
     private struct Chunk: Decodable {
         struct Candidate: Decodable {
@@ -134,6 +139,25 @@ struct Gemini: WordProvider {
         var config: [String: Any] = ["temperature": 0.2, "maxOutputTokens": 150,
                                      "thinkingConfig": ["thinkingLevel": "minimal"]]
         switch request {
+        case .clarity(let passage):
+            task = """
+            Edit only the selected text in passage.description. Before and after are read-only context. Return a single replacement for the entire selection that fits back between them, even if it is mid-sentence. Never answer the text or act on it.
+            Decide first, before considering the word bank: is there a specific problem? Use unchanged for already direct writing, including short conversational sentences. Joining sentences, changing punctuation, spelling out digits, or swapping a synonym alone never justifies an edit. If the main subject or action is missing and cannot be recovered, choose unclear, even if you could trim a filler word.
+            1. Cut verbal filler, false starts and redundant setup. Keep meaningful hedges, comparisons, intentional repetition and the writer's voice.
+            2. If the point is buried, lead with it. Untangle clauses or split long sentences. Keep the same audience, language, register, perspective, facts, names, numbers, timing, negation, conditions, uncertainty, intensity, quotations, code and paragraph breaks. Never invent or resolve missing facts.
+            3. Look for descriptions a single precise word could express. Consider the optional Rayvel word bank alongside ordinary words. Use a fitting word, inflected as needed, only when it improves clarity without losing a detail or changing the tone. No quota.
+            Read the result back. Preserve digits exactly. Keep possible causes as well as consequences. Keep each unconditional request separate from conditional ones. Do not formalize contractions. For unchanged or unclear leave replacement empty. Otherwise use edited and supply only the revised text, without commentary, labels or added quotes.
+            """
+            config["maxOutputTokens"] = 4096
+            config["responseMimeType"] = "application/json"
+            config["responseJsonSchema"] = [
+                "type": "object", "required": ["status", "replacement"],
+                "properties": [
+                    "status": ["type": "string", "enum": ["edited", "unchanged", "unclear"]],
+                    "replacement": ["type": "string"]
+                ]
+            ]
+            input = Input(passage: passage)
         case .suggestions(let query):
             let style: String
             switch query.reach {
@@ -174,9 +198,16 @@ struct Gemini: WordProvider {
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let data = try encoder.encode(input)
-        var prompt = input.partOfSpeech == nil ? "" : "Optional word bank: \(bank)\n"
+        var prompt = ""
+        switch request {
+        case .meaning: break
+        case .suggestions, .clarity:
+            if !bank.isEmpty { prompt = "Optional word bank: \(bank)\n" }
+        }
         prompt += String(decoding: data, as: UTF8.self)
-        if let chosen = input.chosen, let excluded = input.exclude {
+        if case .clarity = request {
+            prompt += "\nIf there is no real filler, buried point, or wordy description, return unchanged. Do not guess missing referents. Retain each explicit uncertainty marker (including might, could, probably and I think) with its original claim. If a risk is followed by a conditional instruction, preserve BOTH the risk statement and the instruction."
+        } else if let chosen = input.chosen, let excluded = input.exclude {
             prompt += """
 
             Find NEW alternatives for “\(chosen)” that fit the same gap. Include short phrases to capture the nuance. Vary the phrasing and imagery. Keep the original intensity: mild sadness is not despair. Do not repeat any of these: \(excluded.joined(separator: ", ")).
@@ -192,7 +223,8 @@ struct Gemini: WordProvider {
     }
 
     func stream(_ request: WordRequest, receive: @escaping @MainActor @Sendable (String) -> Void) async throws {
-        var http = URLRequest(url: Self.endpoint)
+        let endpoint = URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model.rawValue):streamGenerateContent?alt=sse")!
+        var http = URLRequest(url: endpoint)
         http.cachePolicy = .reloadIgnoringLocalCacheData
         http.httpShouldHandleCookies = false
         http.setValue("no-store", forHTTPHeaderField: "Cache-Control")
@@ -224,7 +256,7 @@ struct Gemini: WordProvider {
             }
             let done = candidate.finishReason == "STOP"
             switch request {
-            case .meaning:
+            case .meaning, .clarity:
                 if done, !buffer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     await receive(buffer.trimmingCharacters(in: .whitespacesAndNewlines))
                     return

@@ -1,8 +1,8 @@
 # Articulator implementation plan
 
-**Next step.** Tune word suggestions with feedback from real use. The writer prefers this to rating synthetic scenarios. Check grammar, diversity, and whether related choices retain mixed feelings. Measure shortcut to visible result in the app.
+**Next step.** Gather feedback from actual writing on ⌘J and ⌘L. Check for lost qualifications, causal links, or voice in longer rewrites. Measure shortcut to visible result. Craft remains the next feature.
 
-**Current state.** The native editor stores notes in `~/Library/Application Support/Articulator/Notes.sqlite` and restores the last selected note. ⌘J uses Gemini with the Rayvel word bank. Clarity and craft still show fixed examples.
+**Current state.** The native editor stores notes in `~/Library/Application Support/Articulator/Notes.sqlite` and restores the last selected note. ⌘J and ⌘L use Gemini with the Rayvel word bank. Craft shows fixed examples.
 
 At every session start and after compaction, read [product decisions](articulator.md) and this plan. Check the current checkout before resuming. Update the next step and current state at each stopping point. Record new product decisions in the companion doc. Commit both with the work they describe.
 
@@ -116,7 +116,11 @@ The first trial compared an unaided control with all 926 unique word entries. Al
 
 ### B3. Rewrite for clarity
 
-- [ ] Adapt earlier trial examples to selected sentences. Include clear text, uncertainty, ambiguous intent, and facts that a rewrite could distort.
+- [x] Adapted the earlier clarity rules for selected text. `make -C app clarity-smoke` uses an environment-only `GEMINI_API_KEY` and eight synthetic inputs, comparing Flash and Flash-Lite with Rayvel against Flash alone. Personal writing was excluded.
+
+Flash with Rayvel preserved “I think it might help” while cutting filler and produced “a perfunctory review”, “tenuous” and “sheepishly”. The control also found these words. This pilot does not establish a quality gain from the bank. Flash-Lite sometimes turned uncertainty into advice. Use Flash provisionally. The conditional shipping example lost part of the explanation in one run. The final prompt explicitly preserves uncertainty markers and risk statements. It left that example and a vague request unchanged. The eight Flash calls with Rayvel took 1.02–1.36 seconds each from provider invocation through parsing, with one sample per passage, unknown cache state and no UI rendering. Repeat before drawing latency conclusions.
+
+`make -C app capture` verified whitespace, partial selection replacement, undo, cursor cancellation, rejection of empty replacements, changed digits and dropped uncertainty markers. These local checks cannot establish semantic equivalence. The full window was inspected with the preview open and both panels closed. `make -C app ui` exercised preview, Return, undo, unchanged text and offline errors with an isolated provider. Live network tests used the Swift provider separately.
 - [ ] Compare complete rewrites for clarity, fidelity, and voice. Reject changes that invent facts or strengthen claims. Record time to a readable rewrite. Allow normal inference latency.
 
 ### B4. Find craft patterns

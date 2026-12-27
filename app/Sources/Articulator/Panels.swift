@@ -47,13 +47,49 @@ struct Notes: View {
 }
 
 struct Helper: View {
+    enum Preview {
+        case loading, result(Rewrite), failed(String)
+    }
     var command: Assistance?
     var session: WordSession?
+    var rewrite: Preview?
     var choose: () -> Void = {}
 
     var body: some View {
         if let session {
             WordPanel(session: session)
+        } else if let rewrite {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Rewrite for clarity").font(.headline)
+                switch rewrite {
+                case .loading:
+                    HStack { ProgressView().controlSize(.small); Text("Revising selection…") }
+                case .result(.edited(let text)):
+                    ScrollView {
+                        Text(verbatim: text.trimmingCharacters(in: .whitespacesAndNewlines))
+                            .font(.system(size: 15)).lineSpacing(3)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    Button(action: choose) {
+                        Text("Replace selection").foregroundStyle(.black).fontWeight(.medium)
+                    }
+                        .buttonStyle(.borderedProminent).tint(Color(pink))
+                        .help("Replace selection (Return)")
+                case .result(.unchanged):
+                    Text("This already reads clearly.")
+                case .result(.unclear):
+                    Text("Select a longer passage or clarify what you mean, then press ⌘L.")
+                case .failed(let message):
+                    Text(message)
+                    Button("Retry", action: choose)
+                }
+                if case .result(.edited) = rewrite {
+                    Text("↩  Replace     esc  Dismiss").font(.callout)
+                } else {
+                    Spacer()
+                    Text("esc  Dismiss").font(.callout)
+                }
+            }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
         } else {
             examples
         }
@@ -61,7 +97,7 @@ struct Helper: View {
 
     private var examples: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if command == .clarity || command == .craft { Text("Fixed examples").font(.subheadline.weight(.semibold)) }
+            if command == .craft { Text("Fixed examples").font(.subheadline.weight(.semibold)) }
             switch command {
             case .words:
                 Text("Find a word").font(.headline)
@@ -69,8 +105,9 @@ struct Helper: View {
             case nil:
                 Text("⌘J   Find a word")
                 Text("Place the cursor where a word belongs, or select a description to replace.").foregroundStyle(.secondary)
-                Text("Fixed examples").font(.subheadline.weight(.semibold))
                 Text("⌘L   Rewrite for clarity")
+                Text("Select the passage you want to revise.").foregroundStyle(.secondary)
+                Text("Fixed examples").font(.subheadline.weight(.semibold))
                 Text("⌘K   Find patterns")
             case .craft:
                 Text("A then B then AB").bold()
@@ -78,11 +115,7 @@ struct Helper: View {
                 Text("Library example").foregroundStyle(.secondary)
                 Text("spontaneous and denuded and spontaneously denuded").italic()
             case .clarity:
-                Text("Clarity").bold()
-                Button(Editor.clarityExample, action: choose)
-                    .buttonStyle(.plain).font(.title3.weight(.semibold)).foregroundStyle(Color(pink))
-                Text("↩  Replace selection")
-                    .foregroundStyle(.primary.opacity(0.75))
+                Text("Select a passage to rewrite.")
             }
             Spacer()
             Text("esc  Dismiss").font(.callout).foregroundStyle(.primary.opacity(0.75))

@@ -27,7 +27,8 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     private lazy var inspector = NSSplitViewItem(inspectorWithViewController: helper)
     private var active: Assistance?
     private var target = NSRange()
-    static let clarityExample = "It might help."
+    private var rewriteTask: Task<Void, Never>?
+    private(set) var replacement: String?
     private(set) var lookup: WordSession?
     private let access = WordAccess()
     private var invocation = UUID()
@@ -139,7 +140,34 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         }
         let token = UUID()
         invocation = token
-        if command == .words {
+        if command == .clarity {
+            do {
+                let passage = try Passage(text.string, range: target, forClarity: true)
+                guard let provider = try access.provider(forClarity: true) else { dismiss(); return }
+                helper.rootView = Helper(command: .clarity, rewrite: .loading)
+                rewriteTask = Task { [weak self] in
+                    do {
+                        var raw = ""
+                        try await provider.stream(.clarity(passage)) { raw = $0 }
+                        guard !Task.isCancelled, let self, self.invocation == token else { return }
+                        let result = try Rewrite.parse(raw, original: passage.description)
+                        if case .edited(let value) = result { self.replacement = value }
+                        self.helper.rootView = Helper(command: .clarity, rewrite: .result(result),
+                            choose: { [weak self] in self?.applyRewrite(token) })
+                    } catch {
+                        guard !Task.isCancelled, let self, self.invocation == token else { return }
+                        self.helper.rootView = Helper(command: .clarity, rewrite: .failed(error.localizedDescription),
+                            choose: { [weak self] in self?.clarity() })
+                    }
+                }
+            } catch WordError.insufficientContext {
+                helper.rootView = Helper(command: .clarity, rewrite: .result(.unclear))
+            } catch {
+                dismiss()
+                showError("Couldn’t rewrite the selection", error)
+                return
+            }
+        } else if command == .words {
             do {
                 let passage = try Passage(text.string, range: target)
                 guard let provider = try access.provider() else { dismiss(); return }
@@ -159,12 +187,15 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
                 return
             }
         } else {
-            helper.rootView = Helper(command: command, choose: { [weak self] in
-                self?.accept(Self.clarityExample, token: token)
-            })
+            helper.rootView = Helper(command: command)
         }
         active = command
         setCollapsed(false, for: inspector)
+    }
+
+    private func applyRewrite(_ token: UUID) {
+        guard let replacement else { return }
+        accept(replacement, token: token)
     }
 
     @objc private func configureWords() {
@@ -182,6 +213,9 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     }
 
     private func resetHelper() {
+        rewriteTask?.cancel()
+        rewriteTask = nil
+        replacement = nil
         lookup?.cancel()
         lookup = nil
         active = nil
@@ -216,7 +250,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         guard !inspector.isCollapsed, !textView.hasMarkedText() else { return false }
         if let lookup { return lookup.handle(selector) }
         if active == .clarity && selector == #selector(NSResponder.insertNewline(_:)) {
-            accept(Self.clarityExample, token: invocation)
+            applyRewrite(invocation)
             return true
         }
         return false

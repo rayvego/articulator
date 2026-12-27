@@ -6,7 +6,12 @@ ifneq ($(wildcard /Applications/Xcode.app/Contents/Developer),)
 export DEVELOPER_DIR ?= /Applications/Xcode.app/Contents/Developer
 endif
 
-.PHONY: run verify capture ui toolchain release project benchmark word-smoke
+.PHONY: run verify capture ui toolchain release project benchmark word-smoke clarity-smoke
+clarity-smoke:
+	python3 lexicon.py
+	xcrun swiftc -swift-version 6 Sources/Articulator/Words.swift Sources/Articulator/Rewrite.swift Checks/ClaritySmoke.swift -o .build/clarity-smoke
+	.build/clarity-smoke
+
 word-smoke:
 	python3 lexicon.py
 	xcrun swiftc -swift-version 6 Sources/Articulator/Words.swift Checks/WordSmoke.swift -o .build/word-smoke

@@ -42,7 +42,11 @@ The first implementation requests Gemini 3.5 Flash. Before the first lookup, exp
 
 ### Rewrite for clarity
 
-Select a sentence and ask for a clearer version. Review the result in the helper. Replace the selection only if you accept it. Undo restores the original.
+Select a passage and press ⌘L. Review one version in the helper. Return or Replace selection accepts it. Escape dismisses it. Undo restores the original. Typing, moving the selection or switching notes cancels the preview.
+
+First cut filler and false starts. Then bring the point forward or untangle clauses where needed. Finally consider whether a single Rayvel word can replace a longer description in the same register. Keep meaningful uses of “like” and genuine uncertainty. Leave clear text alone and decline edits that need missing information.
+
+The current implementation uses the Gemini Flash endpoint and the same 913 Rayvel headwords as ⌘J. It sends the selection (up to 2,000 UTF-16 units) and the same limited surrounding context. Source examples, definitions and historical drafts stay local. Show only a complete preview. Preserve leading and trailing whitespace.
 
 Keep facts, intent, uncertainty, and voice. "It might help" must never become "It will help." Leave clear writing alone. Keep craft recommendations separate from this command.
 

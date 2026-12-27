@@ -4,6 +4,13 @@ import GRDB
 struct FixtureWords: WordProvider {
     func stream(_ request: WordRequest, receive: @escaping @MainActor @Sendable (String) -> Void) async throws {
         switch request {
+        case .clarity(let passage):
+            if passage.description == "Offline fixture" { throw URLError(.notConnectedToInternet) }
+            if passage.description == "Already clear." {
+                await receive(#"{"status":"unchanged","replacement":""}"#)
+            } else {
+                await receive(#"{"status":"edited","replacement":"She smiled sheepishly."}"#)
+            }
         case .meaning:
             await receive(#"{"meaning":"A feeling that your effort will change nothing.","examples":["She sensed the futility of arguing.","The empty nets drove home the futility of our search."]}"#)
         case .suggestions(let query):
@@ -118,13 +125,29 @@ func verify(_ editor: Editor) async {
     key("k", command: true)
     key("\u{1b}")
     check(width() == initial && text.selectedRange() == selection && text.string == prefix)
+    let draft = "She, like, smiled in a way that showed she was a little embarrassed."
+    check((try? Rewrite.parse(#"{"status":"edited","replacement":"It will help."}"#, original: "It might help.")) == nil)
+    check((try? Rewrite.parse(#"{"status":"edited","replacement":"Save 12."}"#, original: "Save 21.")) == nil)
+    check((try? Rewrite.parse(#"{"status":"edited","replacement":""}"#, original: draft)) == nil)
+    text.string = "Before.  \(draft)\nAfter."
+    let original = text.string
+    text.setSelectedRange((original as NSString).range(of: " \(draft)\n"))
     key("l", command: true)
+    for _ in 0..<100 where editor.replacement == nil { try? await Task.sleep(for: .milliseconds(5)) }
+    check(editor.replacement == " She smiled sheepishly.\n" && text.string == original)
+    capture("clarity")
     undo.beginUndoGrouping()
     key("\r")
     undo.endUndoGrouping()
-    check(text.string == "It might help.")
+    check(text.string == "Before.  She smiled sheepishly.\nAfter.")
     undo.undo()
-    check(text.string == prefix)
+    check(text.string == original)
+    text.selectAll(nil)
+    key("l", command: true)
+    text.setSelectedRange(NSRange(location: 1, length: 0))
+    await Task.yield()
+    check(editor.replacement == nil && width() == initial && text.string == original)
+    text.string = prefix
     text.selectAll(nil)
     key("1", command: true)
     check(width() > initial && text.selectedRange() == selection)

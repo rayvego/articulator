@@ -12,7 +12,7 @@ final class WordAccess {
         kSecAttrAccount as String: "Gemini"
     ]
 
-    func provider() throws -> (any WordProvider)? {
+    func provider(forClarity: Bool = false) throws -> (any WordProvider)? {
         if isolated {
             if ProcessInfo.processInfo.environment["ARTICULATOR_TEST_SETUP"] == "1" {
                 try configure(lookup: true)
@@ -27,12 +27,12 @@ final class WordAccess {
             if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
                let data = result as? Data { key = String(data: data, encoding: .utf8) }
         }
-        if key == nil { try configure(lookup: true) }
+        if key == nil { try configure(lookup: true, forClarity: forClarity) }
         guard let key else { return nil }
         if Gemini.vocabulary.isEmpty {
             let alert = NSAlert()
             alert.messageText = "Rayvel vocabulary is unavailable"
-            alert.informativeText = "Use general vocabulary for this lookup?"
+            alert.informativeText = "Use general vocabulary for this request?"
             alert.addButton(withTitle: "Continue")
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { return nil }
@@ -40,11 +40,11 @@ final class WordAccess {
         return Gemini(key: key, bank: Gemini.vocabulary)
     }
 
-    func configure(lookup: Bool = false) throws {
+    func configure(lookup: Bool = false, forClarity: Bool = false) throws {
         let alert = NSAlert()
-        alert.messageText = "Use Gemini for word suggestions?"
+        alert.messageText = "Use Gemini for writing assistance?"
         alert.informativeText = """
-        When you request words or meanings, Articulator sends Google your selection, up to 1,200 characters before it and 240 after it. Suggestions also include Rayvel’s word list. Related searches include earlier choices.
+        When you request words, meanings or a rewrite, Articulator sends Google your selection, up to 1,200 characters before it and 240 after it. Word suggestions and rewrites include Rayvel’s word list. Related searches include earlier choices.
 
         Enter your Gemini API key. You can change or remove it in Writing → Gemini Access.
         """
@@ -58,7 +58,7 @@ final class WordAccess {
         field.widthAnchor.constraint(equalToConstant: 300).isActive = true
         alert.accessoryView = stack
         alert.window.initialFirstResponder = field
-        alert.addButton(withTitle: lookup ? "Find Words" : "Use Key")
+        alert.addButton(withTitle: lookup ? (forClarity ? "Preview Rewrite" : "Find Words") : "Use Key")
         alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
         if !lookup { alert.addButton(withTitle: "Remove Key") }
         let answer = alert.runModal()
