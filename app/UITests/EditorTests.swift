@@ -2,6 +2,51 @@ import XCTest
 
 final class EditorTests: XCTestCase {
     @MainActor
+    func testDragAndFocus() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
+        app.launch()
+        let draft = app.textViews["draft"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        draft.typeText("Drag draft")
+        app.typeKey("s", modifierFlags: .command)
+        app.buttons["New Folder"].firstMatch.click()
+        app.typeText("Research")
+        app.typeKey(.return, modifierFlags: [])
+        let row = app.buttons["note-Drag draft"].firstMatch
+        let folder = app.buttons["New note in Research"].firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: 3))
+        let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+        let window = app.windows.firstMatch.frame
+        let destination = origin.withOffset(CGVector(dx: row.frame.midX - window.minX, dy: folder.frame.midY - window.minY))
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).click(forDuration: 0.15, thenDragTo: destination, withVelocity: .slow, thenHoldForDuration: 0.6)
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            MainActor.assumeIsolated { row.frame.midY > folder.frame.midY }
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 2), .completed)
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
+        app.launch()
+        XCTAssertTrue(row.waitForExistence(timeout: 4))
+        XCTAssertGreaterThan(row.frame.midY, folder.frame.midY)
+        row.rightClick()
+        XCTAssertTrue(app.menuItems["Move to Notes"].waitForExistence(timeout: 2))
+        app.typeKey(.escape, modifierFlags: [])
+        let notes = app.buttons["New note in Notes"].firstMatch
+        let home = origin.withOffset(CGVector(dx: row.frame.midX - window.minX, dy: notes.frame.midY - window.minY))
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).click(forDuration: 0.15, thenDragTo: home, withVelocity: .slow, thenHoldForDuration: 0.3)
+        XCTAssertLessThan(row.frame.midY, folder.frame.midY)
+        draft.click()
+        app.typeKey("2", modifierFlags: .command)
+        let both = draft.frame.width
+        app.typeKey(".", modifierFlags: .command)
+        XCTAssertGreaterThan(draft.frame.width, both + 350)
+        app.typeKey(".", modifierFlags: .command)
+        XCTAssertEqual(draft.frame.width, both, accuracy: 2)
+        XCTAssertEqual(draft.value as? String, "Drag draft")
+    }
+
+    @MainActor
     func testFindPhrase() {
         let app = XCUIApplication()
         app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
@@ -58,7 +103,7 @@ final class EditorTests: XCTestCase {
         app.buttons["New Folder"].firstMatch.click()
         app.typeText("Research")
         app.typeKey(.return, modifierFlags: [])
-        let row = app.outlines.staticTexts["Folder draft"].firstMatch
+        let row = app.buttons["note-Folder draft"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 3))
         row.rightClick()
         app.menuItems["Move to Research"].click()
@@ -83,7 +128,7 @@ final class EditorTests: XCTestCase {
         app.typeKey("n", modifierFlags: .command)
         XCTAssertEqual(draft.value as? String, "")
         draft.typeText("Second draft")
-        app.staticTexts["First draft"].firstMatch.click()
+        app.buttons["note-First draft"].firstMatch.click()
         XCTAssertEqual(draft.value as? String, "First draft")
         app.typeKey(.rightArrow, modifierFlags: .command)
         app.typeText(" saved")
@@ -93,7 +138,7 @@ final class EditorTests: XCTestCase {
         app.launch()
         XCTAssertTrue(draft.waitForExistence(timeout: 5))
         XCTAssertEqual(draft.value as? String, "First draft saved")
-        app.staticTexts["Second draft"].firstMatch.click()
+        app.buttons["note-Second draft"].firstMatch.click()
         XCTAssertEqual(draft.value as? String, "Second draft")
     }
 

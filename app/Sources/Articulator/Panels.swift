@@ -3,6 +3,9 @@ import SwiftUI
 let pink = NSColor(srgbRed: 1, green: 107/255, blue: 128/255, alpha: 1)
 
 struct Notes: View {
+    @State private var frames: [String: CGRect] = [:]
+    @State private var viewport: CGSize = .zero
+    @GestureState private var drag: (id: Int64, location: CGPoint)?
     @ObservedObject var library: Library
     let open: (Int64) -> Void
     let create: (String?) -> Void
@@ -11,10 +14,21 @@ struct Notes: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            List(selection: Binding<Int64?>(get: { library.selected }, set: { if let id = $0 { open(id) } })) {
-                section(nil)
-                ForEach(library.folders, id: \.self) { folder in section(folder) }
-            }.listStyle(.sidebar).tint(Color(pink))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    section(nil)
+                    ForEach(library.folders, id: \.self) { folder in section(folder) }
+                }.padding(.horizontal, 10).padding(.top, 4)
+            }.tint(Color(pink)).coordinateSpace(name: "sidebar")
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
+                .overlay(alignment: .topLeading) {
+                    if let drag, let note = library.notes.first(where: { $0.id == drag.id }) {
+                        Label(note.title, systemImage: "note.text").lineLimit(1)
+                            .padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+                            .offset(x: drag.location.x + 8, y: drag.location.y + 8)
+                            .allowsHitTesting(false)
+                    }
+                }
             HStack {
                 Button("New Folder", systemImage: "folder.badge.plus", action: newFolder)
                     .buttonStyle(.borderless)
@@ -23,26 +37,61 @@ struct Notes: View {
         }
     }
 
-    private func section(_ folder: String?) -> some View {
-        Section {
-            ForEach(library.notes.filter { $0.folder == folder }) { note in
-                Label(note.title, systemImage: "note.text")
-                    .lineLimit(1).help(note.title).tag(note.id)
-                    .contextMenu {
-                        if note.folder != nil { Button("Move to Notes") { move(note.id, nil) } }
-                        ForEach(library.folders.filter { $0 != note.folder }, id: \.self) { name in
-                            Button("Move to \(name)") { move(note.id, name) }
-                        }
-                    }
+    private func sidebarRow<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        return content()
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+            .contentShape(Rectangle())
+    }
+
+    private func moveGesture(_ note: NoteSummary) -> some Gesture {
+        DragGesture(minimumDistance: 5, coordinateSpace: .named("sidebar"))
+            .updating($drag) { value, state, _ in state = (note.id, value.location) }
+            .onEnded { value in
+                guard CGRect(origin: .zero, size: viewport).contains(value.location),
+                      let name = frames.first(where: { $0.value.contains(value.location) })?.key else { return }
+                let folder = name == "Notes" ? nil : name
+                if folder != note.folder { move(note.id, folder) }
             }
-        } header: {
-            HStack {
-                Text(folder ?? "Notes").lineLimit(1)
-                Spacer()
-                Button("New note in \(folder ?? "Notes")", systemImage: "plus") { create(folder) }
-                    .labelStyle(.iconOnly).buttonStyle(.borderless).padding(.trailing, 8)
+    }
+
+    private func section(_ folder: String?) -> some View {
+        let name = folder ?? "Notes"
+        let hovering = drag.map { frames[name]?.contains($0.location) == true } ?? false
+        return VStack(spacing: 2) {
+            sidebarRow {
+                HStack {
+                    Text(folder ?? "Notes").lineLimit(1).font(.subheadline.weight(.semibold))
+                        .accessibilityIdentifier("folder-\(folder ?? "Notes")")
+                        .foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    Button { create(folder) } label: {
+                        Image(systemName: "plus").frame(width: 24, height: 24).contentShape(Rectangle())
+                    }.accessibilityLabel("New note in \(name)").buttonStyle(.borderless)
+                }
+            }.padding(.top, folder == nil ? 0 : 8)
+            ForEach(library.notes.filter { $0.folder == folder }) { note in
+                sidebarRow {
+                    Button { open(note.id) } label: {
+                        Label { Text(note.title).lineLimit(1) } icon: {
+                            Image(systemName: "note.text").foregroundStyle(Color(pink))
+                        }.frame(maxWidth: .infinity, minHeight: 30, alignment: .leading).contentShape(Rectangle())
+                    }.buttonStyle(.plain).help(note.title)
+                        .accessibilityIdentifier("note-\(note.title)")
+                        .accessibilityAddTraits(note.id == library.selected ? .isSelected : [])
+                }
+                .background(note.id == library.selected ? Color.primary.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                .simultaneousGesture(moveGesture(note))
+                .contextMenu {
+                    if note.folder != nil { Button("Move to Notes") { move(note.id, nil) } }
+                    ForEach(library.folders.filter { $0 != note.folder }, id: \.self) { name in
+                        Button("Move to \(name)") { move(note.id, name) }
+                    }
+                }
             }
         }
+        .background(hovering ? Color(pink).opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("sidebar")) } action: { frames[name] = $0 }
     }
 }
 

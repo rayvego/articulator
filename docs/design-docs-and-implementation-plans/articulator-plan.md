@@ -44,6 +44,8 @@ The prototype offers installed fonts. This Mac listed Helvetica, Georgia, Kalam,
 
 ### A2. Save and reopen notes
 
+The sidebar tracks drags inside its scroll view and highlights the destination folder. The existing move action flushes edits and updates SQLite. Keep the context menu for destinations outside the visible area. `make -C app capture` checked ⌘. with a selected phrase, restoration of the helper and insertion after restoring. Inspected the complete window and 32-point margins with panels shown and hidden. Dragging with a trackpad, very large folders, and VoiceOver remain untested.
+
 - [x] Store notes and folders locally with GRDB. XCUITest created a folder, moved a note through its context menu, and checked the new location after relaunch. Another test switched notes, typed immediately after a sidebar click, quit, and confirmed both notes after relaunch.
 - [x] Save after a 300 ms typing pause. `make -C app verify` checked the persisted body, isolated undo history, a SQLite trigger that rejected a write, the visible warning, retry, and reopening through a second connection.
 - [ ] Check launch, typing, and scrolling with a long note on the target Mac. Use Instruments to look for main-thread work during saves and helper updates. Repeat with inference active after integration.

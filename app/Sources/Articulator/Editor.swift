@@ -32,6 +32,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     private(set) var lookup: WordSession?
     private let access = WordAccess()
     private var invocation = UUID()
+    private var priorPanels: (notes: Bool, helper: Bool)?
 
     init(library: Library) throws {
         self.library = library
@@ -54,7 +55,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         text.autoresizingMask = [.width]
         text.textContainer?.widthTracksTextView = true
         text.textContainer?.lineFragmentPadding = 0
-        text.textContainerInset = NSSize(width: 20, height: 16)
+        text.textContainerInset = NSSize(width: 32, height: 16)
         text.setAccessibilityIdentifier("draft")
         text.font = NSFont(name: library.preferences.string(forKey: "font") ?? "Helvetica", size: 21)
             ?? NSFont.systemFont(ofSize: 21)
@@ -110,15 +111,33 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         window.makeFirstResponder(text)
     }
 
-    @objc func toggleNotes() { setCollapsed(!notes.isCollapsed, for: notes) }
+    @objc func toggleFocus() {
+        if let priorPanels {
+            self.priorPanels = nil
+            setCollapsed(!priorPanels.notes, for: notes)
+            setCollapsed(!priorPanels.helper, for: inspector)
+        } else if notes.isCollapsed && inspector.isCollapsed {
+            setCollapsed(false, for: notes)
+        } else {
+            priorPanels = (!notes.isCollapsed, !inspector.isCollapsed)
+            setCollapsed(true, for: inspector)
+            setCollapsed(true, for: notes)
+        }
+    }
+
+    @objc func toggleNotes() {
+        priorPanels = nil
+        setCollapsed(!notes.isCollapsed, for: notes)
+    }
 
     @objc func toggleHelper() {
         toggleInspector(animated: false)
     }
 
     private func toggleInspector(animated: Bool) {
+        priorPanels = nil
         if inspector.isCollapsed {
-            active = nil
+            resetHelper()
             helper.rootView = Helper()
             setCollapsed(false, for: inspector, animated: animated)
         }
@@ -140,6 +159,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
             return
         }
         let token = UUID()
+        priorPanels = nil
         invocation = token
         if command == .clarity {
             do {
@@ -366,6 +386,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
             }
             do {
                 try library.addFolder(name)
+                priorPanels = nil
                 setCollapsed(false, for: notes)
             } catch { showError("Couldn’t create the folder", error) }
             return
@@ -398,7 +419,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
             ("Find a word", #selector(words), "j"), ("Find an idiom or phrase", #selector(phrases), "i"),
             ("Rewrite for clarity", #selector(clarity), "l"),
             ("Find patterns", #selector(craft), "k"), ("Toggle notes", #selector(toggleNotes), "1"),
-            ("Toggle helper", #selector(toggleHelper), "2")
+            ("Toggle helper", #selector(toggleHelper), "2"), ("Toggle Focus Mode", #selector(toggleFocus), ".")
         ] {
             writing.addItem(withTitle: name, action: action, keyEquivalent: key).target = self
         }
@@ -469,6 +490,7 @@ extension Editor: NSToolbarDelegate {
     func activatePanel(_ sender: NSToolbarItem, event: NSEvent.EventType?, reduceMotion: Bool) {
         let animate = !reduceMotion && (event == .leftMouseUp || event == .leftMouseDown)
         if sender.itemIdentifier == Self.sidebar {
+            priorPanels = nil
             setCollapsed(!notes.isCollapsed, for: notes, animated: animate)
         } else {
             toggleInspector(animated: animate)

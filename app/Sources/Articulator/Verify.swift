@@ -60,7 +60,7 @@ func verify(_ editor: Editor) async {
     // Synthetic keystrokes share one run loop turn. Give each edit its own event.
     undo.groupsByEvent = false
     func key(_ characters: String, command: Bool = false) {
-        let codes: [String: UInt16] = ["i":34, "j":38, "k":40, "l":37, "1":18, "2":19,
+        let codes: [String: UInt16] = ["i":34, "j":38, "k":40, "l":37, "1":18, "2":19, ".":47,
                                       "\u{F701}":125, "\r":36, "\u{1b}":53]
         guard let code = codes[characters], let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
             modifierFlags: command ? .command : [], timestamp: 0,
@@ -102,6 +102,13 @@ func verify(_ editor: Editor) async {
     editor.lookup?.meaning(0)
     try? await Task.sleep(for: .milliseconds(80))
     capture("phrases")
+    let bothWidth = width()
+    let selectedPhrase = text.selectedRange()
+    key(".", command: true)
+    check(width() > initial && text.selectedRange() == selectedPhrase)
+    capture("focus")
+    key(".", command: true)
+    check(width() == bothWidth && text.selectedRange() == selectedPhrase)
     undo.beginUndoGrouping()
     key("\r")
     undo.endUndoGrouping()
@@ -143,6 +150,10 @@ func verify(_ editor: Editor) async {
     editor.lookup?.filter(.adverb)
     for _ in 0..<100 where editor.lookup?.loading == true { try? await Task.sleep(for: .milliseconds(5)) }
     check(editor.lookup?.page.words == ["glibly"], "Stale filter results")
+    key(".", command: true)
+    text.setSelectedRange(NSRange(location: 0, length: 0))
+    key(".", command: true)
+    check(editor.lookup == nil && width() < initial && text.string == prefix, "Focus restored stale results")
     key("\u{1b}")
     text.selectAll(nil)
     let selection = text.selectedRange()

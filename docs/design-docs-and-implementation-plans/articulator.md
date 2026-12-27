@@ -73,7 +73,7 @@ The center is a plain text editor. The left sidebar holds saved notes and folder
 
 ### Local notes
 
-Open the last selected note at launch. Start with a blank note on first use. Use the first nonempty line for the title and show "New Note" when blank. Create a note with ⌘N or the compose button. By default it belongs to the current folder. Keep one level of folders and a general Notes section. Use the note's context menu to move it. Defer deletion until there is a recovery path.
+Open the last selected note at launch. Start with a blank note on first use. Use the first nonempty line for the title and show "New Note" when blank. Create a note with ⌘N or the compose button. By default it belongs to the current folder. Keep one level of folders and a general Notes section. Drag a note onto a folder heading or any note in the destination folder, or use the note's context menu. Defer deletion until there is a recovery path.
 
 The editor owns unsaved text. After a typing pause, send a snapshot to the serial SQLite writer. Before switching notes or quitting, finish saving the latest text. If the write fails, keep the draft open, show an error, and allow retry with ⌘S. Never let undo from one note change another. Use one font preference across notes.
 
@@ -82,6 +82,8 @@ The editor owns unsaved text. After a typing pause, send a snapshot to the seria
 Use [Apple Notes on Mac](https://support.apple.com/guide/notes/welcome/mac) as the window reference. Place the notes toggle next to the window controls, the font menu under the Aa symbol, and the helper toggle on the right. Use native Liquid Glass toolbar items and full-height sidebar and inspector panes. Keep the title and controls in one row. Check the complete window whenever changing the layout.
 
 When clicked, each pane slides from its own edge and can reverse mid-transition. Use the drawer curve from `animate` with a 250 ms entrance and a 200 ms exit. Skip sliding for keyboard actions and Reduce Motion. Keep typing and word navigation immediate.
+
+Use ⌘. to hide both panels and press it again to restore the previous layout. If both panels were already hidden manually, ⌘. opens Notes. Moving the cursor or editing while focused discards stale suggestions. The text inset is 32 points on either side and 16 vertically.
 
 Use one color scheme. The background is `#141414`, the text is `#C8C8C8`, and the accent is `#FF6B80`. Offer Kalam, Helvetica, JetBrains Mono, Manrope, Inter, and a serif. The exact serif remains open.
 
