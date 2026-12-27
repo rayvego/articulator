@@ -1,0 +1,78 @@
+# Articulator product decisions
+
+Read this and the [implementation plan](articulator-plan.md) at the start of each session and after context compaction. Update this file when a decision changes. It supersedes the archived [passive assistant](../archive/old-prd.md) and [suggestions](../archive/suggestions-prd.md) PRDs for v1.
+
+Articulator is a native Mac notes app. You can write, save, and reopen notes without a model or a network connection. Writing assistance runs only when you ask for it.
+
+> "none of these trigger on their own"
+
+Typing, pausing, selecting text, and opening a note never trigger assistance. There is no passive highlighting or monitoring of other apps. Autosave works independently.
+
+## Writing and revising
+
+| Command | When you use it | What matters most |
+| --- | --- | --- |
+| Find a word | Mid-sentence, at the cursor | Get useful choices on screen fast enough to keep writing. |
+| Rewrite for clarity | With a sentence selected | Preserve meaning and voice. A normal AI response time is fine. |
+| Find Rayvel patterns | With a sentence selected on a second pass | Find a genuinely useful technique. A longer wait is fine. |
+
+Each command has its own shortcut. You can keep typing while the helper works. The helper never changes the note on its own.
+
+### Find a word
+
+When you stop at "it's more like ..." or "there's nothing to ...", invoke the command at the gap. The preceding lines give the model context. You can also ask specifically for an adjective or adverb. The helper shows several choices without definitions. You can insert one at the cursor or dismiss the list.
+
+Rayvel's uncommon vocabulary must have a chance to surface even when the model would never suggest it unaided. Include actual lexicon entries **before the final ranking**. Checking a generic answer against the lexicon afterward only identifies coincidences. It cannot recover an omitted word.
+
+Rank Rayvel and general vocabulary together for meaning, grammatical fit, and register. A common word can win. Never force a Rayvel result when none fits.
+
+For example, "He explained the fix fluently but skipped the hard part" gives **glibly** a reason to appear. "He assumed without a second thought that everyone agreed" points toward **blithely**. Both entries occur in Rayvel. Use the distinction to test whether earlier lines affect the suggestions.
+
+**After v1.** Expanding a word should give only the sense that fits this sentence. In "a pointed observation", explain the implied criticism. Omit the senses about physical shape. The source of the explanation is open.
+
+### Rewrite for clarity
+
+Select a sentence and ask for a clearer version. Review the result in the helper. Replace the selection only if you accept it. Undo restores the original.
+
+Keep facts, intent, uncertainty, and voice. "It might help" must never become "It will help." Leave clear writing alone. Keep craft recommendations separate from this command.
+
+### Find Rayvel patterns
+
+> "i'd use it only on the second pass of the doc."
+
+The helper shows applicable techniques from Rayvel, why each fits the selection, and the library example when available. You decide how to use the technique and write the revision yourself. This command offers no replacement sentence. It can say that nothing fits.
+
+For example, "He was remarkably confident for someone who was consistently wrong" offers two qualities that can combine into a comic payoff. Rayvel's **A then B then AB** pattern might fit a playful paragraph. The same device could undermine a serious account. The helper should consider the surrounding passage and your taste even when the subject shares no words with the pattern description.
+
+## Editor
+
+The center is a plain text editor. The left sidebar holds saved notes and folders. The right sidebar holds the helper. Both can collapse so the editor can occupy the window. Notes save locally and automatically.
+
+Use one color scheme. The background is `#141414`, the text is `#C8C8C8`, and the accent is `#FF6B80`. Offer Kalam, Helvetica, JetBrains Mono, Manrope, Inter, and a serif. The exact serif remains open.
+
+## Architecture and existing material
+
+| Responsibility | Decision |
+| --- | --- |
+| Typing, selection, and undo | Swift 6 with AppKit `NSTextView` and TextKit 2. Keep the editor alive across helper updates. |
+| Window and sidebars | SwiftUI controls around the editor, with native split views. |
+| Notes and preferences | SQLite through GRDB for notes and folders. Use `UserDefaults` for preferences and Keychain for any provider credentials. |
+| Assistance | Capture the note, revision, target range, and relevant context when invoked. Run inference asynchronously. The editor owns all accepted edits. |
+| Experiments | Use Python outside the app. Pick a model and context strategy per command. Use `URLSession` for hosted streaming if selected. |
+
+The adjacent `../2026-rayvel/craft/` directory is the source of truth. Treat it as read-only. Any local search index or prompt cache must be rebuildable.
+
+* `lexicon/words.md` and `lexicon/idioms-and-phrases.md` contain entries, senses, and examples.
+* `indexes/patterns.jsonl` and `indexes/compound-patterns.jsonl` point to the canonical Markdown files. Read those files for requirements, mechanisms, and examples that the indexes omit.
+* `taste/current-taste-model.md` describes current preferences. Historical snapshots are evidence of earlier tastes.
+
+The existing `suggestion-prompt.md`, `prompt-review.md`, `run-suggestion-trial.py`, and `suggestion-trial.md` are local material for clarity experiments. Reuse relevant examples and meaning-preservation rules. Earlier full-draft workflows do not define the selection commands.
+
+## Proposals to confirm during implementation
+
+* Try `⌘J` for words, `⌘L` for clarity, and `⌘K` for craft. Check native shortcut conflicts. Try arrow keys, Return to insert, and Escape to dismiss. Decide how to request a part of speech in the prototype.
+* Disable selection commands without a selection. Discard stale results if the target changes. Show a retry option on failure. If Rayvel is unavailable, disclose the limitation before offering general vocabulary alone.
+* Start with one app-wide font preference. Decide folder depth and note deletion behavior before implementing those controls.
+* Decide what note text and Rayvel material may leave the Mac before testing hosted providers with private data.
+
+No model, vector database, prompt format, or latency threshold is settled. Keyword or vector similarity alone can miss a structural opportunity. Compare retrieval against a model that can see the whole pattern catalog before narrowing the search.

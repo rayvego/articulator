@@ -1,0 +1,69 @@
+# Articulator implementation plan
+
+**Next step.** Prototype the native editor with a working cursor, selection, and collapsible helper. Use fixed suggestions to test keyboard interaction before connecting a model. The word experiments can proceed independently.
+
+**Current state.** Planning only. The earlier clarity trials predate this design. No native app, retrieval comparison, or model choice has been verified for v1.
+
+At every session start and after compaction, read [product decisions](articulator.md) and this plan. Check the current checkout before resuming. Update the next step and current state at each stopping point. Record new product decisions in the companion doc. Commit both with the work they describe.
+
+Check a box only after recording how you verified it. For skipped work, record the reason and the condition for resuming. Keep unresolved results open.
+
+## Preparation
+
+- [x] Check the earlier clarity work. Read the prompt rules and the existing trial runner. Confirmed that the runner asks for a full draft, so it needs adaptation for a selection.
+- [x] Identify the Rayvel inputs. Inspected the lexicon, both pattern indexes, a canonical pattern, and the taste guide. The canonical pattern includes `requires`, which its index row omits.
+- [x] Record the command priorities. Checked the product doc against the latest request. Words require explicit lexicon candidates, clarity can take a normal AI delay, and craft is for the second pass.
+
+## Track A. Native editor
+
+### A1. Try the writing experience
+
+- [ ] Create the Swift macOS app in `app/`. Embed an AppKit text view in SwiftUI. Apply the agreed colors and try the font choices. Check font availability and redistribution rights.
+- [ ] Show a note with both sidebars. Try each sidebar collapsed and both hidden. Confirm that resizing and helper updates preserve focus, cursor position, selection, and scroll position.
+- [ ] Try all three commands with fixed results. Verify that typing, pausing, and selecting alone do nothing. Test adjective and adverb requests, dismissal, insertion, replacement, and undo. Confirm shortcut choices and selection behavior.
+
+### A2. Save and reopen notes
+
+- [ ] Store notes and folders locally with GRDB. Confirm folder behavior. Verify that creating, moving, switching, and reopening notes preserves their text and location.
+- [ ] Save edits off the typing path. Flush pending changes on note switch and quit. Type, switch immediately, quit, and reopen. Simulate a failed save and verify that the draft remains recoverable and the failure is visible.
+- [ ] Check launch, typing, and scrolling with a long note on the target Mac. Use Instruments to look for main-thread work during saves and helper updates. Repeat with inference active after integration.
+
+## Track B. Intelligence experiments
+
+### B1. Establish the comparison
+
+- [ ] Build a repeatable Python runner in `experiments/`. Keep it independent of the app. Use fixed examples for development and reserve unseen examples for the final comparison.
+- [ ] Record the input, candidate sources, prompt version, library revision, model, runtime, quantization, cache state, and output for each trial. Keep private writing and credentials out of Git. Confirm permission before sending private material to a hosted model.
+- [ ] Compare outputs blind. Agree on the minimum useful quality per command before choosing a winner. Keep failures and timeouts in the results. Repeat identical cases in varied order on the 48 GB M4 Pro. Separate cold starts, warm runs, and reused prompt prefixes.
+- [ ] Compare local options such as MLX and llama.cpp with approved hosted options. Record memory use and latency distributions, including median and 95th percentile, with sample counts. Verify cache reuse before attributing a gain to caching.
+
+### B2. Find words first
+
+- [ ] Include incomplete sentences, uncommon entries, competing senses, everyday wording, and adjective and adverb requests. Pair identical sentence endings with different preceding lines. Include the **glibly** and **blithely** distinction from the product doc.
+- [ ] Run an unaided model as a control only. Compare supplying the whole word list, supplying short senses, and retrieving a shortlist. Test merging a separate Rayvel shortlist with general suggestions before ranking.
+- [ ] For each missed target, inspect whether the candidate reached the ranker and where it placed. Separate retrieval misses from ranking errors. Verify that a useful uncommon word can surface when the control omits it. Check that irrelevant rare words stay out.
+- [ ] Judge whether the writer would use any of the first five choices. Time the first usable choice and the first five from invocation, including retrieval. Record incomplete lists separately. Choose the fastest approach that meets the quality bar.
+
+### B3. Rewrite for clarity
+
+- [ ] Adapt earlier trial examples to selected sentences. Include clear text, uncertainty, ambiguous intent, and facts that a rewrite could distort.
+- [ ] Compare complete rewrites for clarity, fidelity, and voice. Reject changes that invent facts or strengthen claims. Record time to a readable rewrite. Allow normal inference latency.
+
+### B4. Find craft patterns
+
+- [ ] Build cases with subtle structural matches, multiple plausible techniques, serious and playful contexts, and no useful match. Include atomic and compound patterns.
+- [ ] Compare a complete compact catalog plus current taste with richer source context, semantic shortlists, and a model that identifies opportunities before retrieval. Check whether shortlists discard useful patterns. Test cached prompts separately.
+- [ ] Validate returned IDs against Rayvel. Load examples from canonical files. Judge the explanation, fit, missed opportunities, and ability to abstain. Reject outputs that rewrite the selection. Prefer usefulness over speed here.
+- [ ] Record each command's chosen model, context strategy, evidence, and remaining limitations in the product doc. Leave a decision open if no option passes.
+
+## Integration and release checks
+
+- [ ] Connect each command once its experiment passes. Start with words, then clarity, then craft. Verify streaming in the app and repeat timing from shortcut to visible result.
+- [ ] Test late responses after typing, moving the cursor, changing the selection, switching notes, dismissing the helper, and invoking another command. Verify that stale text cannot be inserted or replaced.
+- [ ] Test unavailable models, missing Rayvel files, and offline writing. Change a library entry and confirm that the next index refresh uses it. Verify the app leaves the source files untouched.
+- [ ] Repeat the writing and persistence checks with real inference. Verify that no assistance runs before a shortcut and that craft never edits the note.
+- [ ] Review the finished behavior against the product doc. Move stable implementation facts to `docs/codebase-context/` and list any remaining work here.
+
+## Deferred
+
+* **Contextual meanings.** Skipped for v1 at the writer's request. Revisit after word suggestions work reliably. Test that expanding a word shows only the sense used in the sentence.
