@@ -73,7 +73,11 @@ The center is a plain text editor. The left sidebar holds saved notes and folder
 
 ### Local notes
 
-Open the last selected note at launch. Start with a blank note on first use. Use the first nonempty line for the title and show "New Note" when blank. Create a note with ⌘N or the compose button. By default it belongs to the current folder. Keep one level of folders and a general Notes section. Drag a note onto a folder heading or any note in the destination folder, or use the note's context menu. Defer deletion until there is a recovery path.
+Open the last selected note at launch. Start with a blank note on first use. Use the first nonempty line for the title and show "New Note" when blank. Create a note with ⌘N or the compose button. By default it belongs to the current folder. Keep one level of folders and a general Notes section. Drag a note onto a folder heading or any note in the destination folder, or use the note's context menu.
+
+Press ⌘Delete to move the current note to Trash, or right-click a note and choose Move to Trash. Deleting the last note opens a blank note. Trash appears in the sidebar when it contains notes and never empties automatically. Restore opens the note in its original folder, or in Notes if the folder is gone. Permanent deletion requires confirmation.
+
+Right-click a folder and choose Delete Folder to remove it after confirmation. Its active notes move to Notes. Trashed notes stay in Trash.
 
 The editor owns unsaved text. After a typing pause, send a snapshot to the serial SQLite writer. Before switching notes or quitting, finish saving the latest text. If the write fails, keep the draft open, show an error, and allow retry with ⌘S. Never let undo from one note change another. Use one font preference across notes.
 

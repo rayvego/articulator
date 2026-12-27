@@ -2,7 +2,7 @@
 
 **Next step.** Gather feedback from actual writing on ⌘J and ⌘L. Check for lost qualifications, causal links, or voice in longer rewrites. Measure shortcut to visible result. Craft remains the next feature.
 
-**Current state.** The native editor stores notes in `~/Library/Application Support/Articulator/Notes.sqlite` and restores the last selected note. ⌘J and ⌘L use Gemini with the Rayvel word bank. ⌘I uses a separate optional phrase bank. Craft shows fixed examples.
+**Current state.** The native editor stores notes and Trash in `~/Library/Application Support/Articulator/Notes.sqlite` and restores the last selected note. ⌘J and ⌘L use Gemini with the Rayvel word bank. ⌘I uses a separate optional phrase bank. Craft shows fixed examples.
 
 At every session start and after compaction, read [product decisions](articulator.md) and this plan. Check the current checkout before resuming. Update the next step and current state at each stopping point. Record new product decisions in the companion doc. Commit both with the work they describe.
 
@@ -43,6 +43,8 @@ The prototype offers installed fonts. This Mac listed Helvetica, Georgia, Kalam,
 - [ ] Try all three commands with fixed results. Verify that typing, pausing, and selecting alone do nothing. Test adjective and adverb requests, dismissal, insertion, replacement, and undo. Confirm shortcut choices and selection behavior.
 
 ### A2. Save and reopen notes
+
+- [x] Add recoverable deletion. All seven native UI tests passed, including ⌘Delete, relaunch, Restore, right-click deletion, canceling and confirming permanent deletion, and deleting a folder while keeping its note. Release verification on disposable databases covered deleting the last note, restoring after folder removal, and reopening after permanent deletion. Inspected the full window with Trash collapsed and in Focus Mode. VoiceOver and system Reduce Motion remain untested.
 
 The sidebar tracks drags inside its scroll view and highlights the destination folder. The existing move action flushes edits and updates SQLite. Keep the context menu for destinations outside the visible area. `make -C app capture` checked ⌘. with a selected phrase, restoration of the helper and insertion after restoring. Inspected the complete window and 32-point margins with panels shown and hidden. Dragging with a trackpad, very large folders, and VoiceOver remain untested.
 

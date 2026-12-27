@@ -23,6 +23,10 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         Notes(library: library, open: { [weak self] in self?.open($0) },
               create: { [weak self] in self?.create(in: $0) },
               move: { [weak self] in self?.move($0, to: $1) },
+              discard: { [weak self] in self?.discard($0) },
+              restore: { [weak self] in self?.restore($0) },
+              erase: { [weak self] in self?.erase($0) },
+              deleteFolder: { [weak self] in self?.deleteFolder($0) },
               newFolder: { [weak self] in self?.newFolder() })))
     private lazy var inspector = NSSplitViewItem(inspectorWithViewController: helper)
     private var active: Assistance?
@@ -352,6 +356,42 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     @objc func newNote() { create(in: library.current.folder) }
     @objc private func saveNote() { flush() }
+    @objc private func trashCurrent() { discard(library.selected) }
+
+    func discard(_ id: Int64) {
+        guard flush() else { return }
+        do {
+            if let body = try library.discard(id) { display(body) }
+        } catch { showError("Couldn’t move the note to Trash", error) }
+    }
+
+    func restore(_ id: Int64) {
+        guard flush() else { return }
+        do { display(try library.restore(id)) }
+        catch { showError("Couldn’t restore the note", error) }
+    }
+
+    private func confirm(_ title: String, detail: String, action: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = detail
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: action).hasDestructiveAction = true
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    private func erase(_ note: NoteSummary) {
+        guard confirm("Permanently delete “\(note.title)”?", detail: "This note can’t be recovered.", action: "Delete Permanently") else { return }
+        do { try library.erase(note.id) }
+        catch { showError("Couldn’t delete the note", error) }
+    }
+
+    private func deleteFolder(_ folder: String) {
+        guard confirm("Delete “\(folder)”?", detail: "Its notes will move to Notes. Deleted notes will stay in Trash.", action: "Delete Folder"),
+              flush() else { return }
+        do { try library.deleteFolder(folder) }
+        catch { showError("Couldn’t delete the folder", error) }
+    }
 
     private func create(in folder: String?) {
         guard flush() else { return }
@@ -378,7 +418,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
         while alert.runModal() == .alertFirstButtonReturn {
             let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !name.isEmpty, !(library.folders + ["Notes"]).contains(where: {
+            guard !name.isEmpty, !(library.folders + ["Notes", "Trash"]).contains(where: {
                 $0.localizedCaseInsensitiveCompare(name) == .orderedSame
             }) else {
                 alert.informativeText = "Enter a unique folder name."
@@ -405,6 +445,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         file.addItem(withTitle: "New Note", action: #selector(newNote), keyEquivalent: "n").target = self
         file.addItem(withTitle: "New Folder", action: #selector(newFolder), keyEquivalent: "N").target = self
         file.addItem(withTitle: "Save", action: #selector(saveNote), keyEquivalent: "s").target = self
+        file.addItem(withTitle: "Move Note to Trash", action: #selector(trashCurrent), keyEquivalent: "\u{8}").target = self
         let edit = group("Edit")
         for (name, action, key) in [
             ("Undo", Selector(("undo:")), "z"), ("Redo", Selector(("redo:")), "Z"),

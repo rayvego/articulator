@@ -2,6 +2,35 @@ import XCTest
 
 final class EditorTests: XCTestCase {
     @MainActor
+    func testTrash() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
+        app.launch()
+        let draft = app.textViews["draft"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        draft.typeText("Keep this")
+        app.typeKey(.delete, modifierFlags: .command)
+        XCTAssertEqual(draft.value as? String, "")
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
+        app.launch()
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        app.buttons["toggle-trash"].click()
+        app.buttons["Restore Keep this"].click()
+        XCTAssertEqual(draft.value as? String, "Keep this")
+        app.buttons["note-Keep this"].rightClick()
+        app.menuItems["Move to Trash"].click()
+        app.buttons["toggle-trash"].click()
+        let erase = app.buttons["Delete Keep this permanently"]
+        erase.click()
+        app.buttons["Cancel"].click()
+        XCTAssertTrue(erase.exists)
+        erase.click()
+        app.buttons["Delete Permanently"].click()
+        XCTAssertTrue(erase.waitForNonExistence(timeout: 2))
+    }
+
+    @MainActor
     func testDragAndFocus() {
         let app = XCUIApplication()
         app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
@@ -114,6 +143,14 @@ final class EditorTests: XCTestCase {
         row.rightClick()
         XCTAssertTrue(app.menuItems["Move to Notes"].waitForExistence(timeout: 2))
         app.typeKey(.escape, modifierFlags: [])
+        let header = app.buttons["New note in Research"].firstMatch
+        header.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            .withOffset(CGVector(dx: -60, dy: 0)).rightClick()
+        app.menuItems["Delete Folder…"].click()
+        app.buttons["Delete Folder"].click()
+        XCTAssertTrue(header.waitForNonExistence(timeout: 2))
+        XCTAssertTrue(row.exists)
+        XCTAssertEqual(draft.value as? String, "Folder draft")
     }
 
     @MainActor

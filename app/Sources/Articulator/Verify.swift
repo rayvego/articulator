@@ -237,7 +237,15 @@ func verify(_ editor: Editor) async {
     _ = width()
     check(text.selectedRange() == middle && abs(text.visibleRect.minY - position) < 1, "Scrolled selection moved")
     print("Passed long note scroll and selection retention")
-    do { try await verifyLibrary(editor) }
+    do {
+        try await verifyLibrary(editor)
+        let id = editor.library.selected
+        editor.discard(id)
+        check(editor.library.trash.first?.id == id && editor.text.string == "Recoverable text")
+        capture("trash")
+        editor.restore(id)
+        check(editor.text.string == "\n  \nA note 🐦\nLast line")
+    }
     catch { print("Library verification failed: \(error)"); exit(1) }
 }
 
@@ -292,4 +300,29 @@ private func verifyLibrary(_ editor: Editor) async throws {
     let recovered = try reopened.open(other)
     check(recovered == "Recoverable text")
     print("Passed autosave, undo isolation, folder move, failed write, retry and reopen")
+    let scratch = try DatabaseQueue()
+    let isolated = try Library(database: scratch, preferences: library.preferences)
+    let original = isolated.selected
+    try isolated.addFolder("Research")
+    try isolated.move(original, to: "Research")
+    try await scratch.write { try Draft(id: original, body: body).write($0) }
+    try isolated.create(in: nil)
+    let second = isolated.selected
+    _ = try isolated.discard(original)
+    let last = try isolated.discard(second)
+    check(last == "" && isolated.notes.count == 1 && isolated.trash.count == 2)
+    let fresh = try Library(database: scratch, preferences: library.preferences)
+    check(fresh.trash.count == 2 && fresh.current.title == "New Note")
+    let restored = try fresh.restore(original)
+    check(restored == body && fresh.current.folder == "Research")
+    _ = try fresh.discard(original)
+    try fresh.deleteFolder("Research")
+    let recoveredFromDeletedFolder = try fresh.restore(original)
+    check(recoveredFromDeletedFolder == body && fresh.current.folder == nil && fresh.folders.isEmpty)
+    try fresh.erase(second)
+    let afterErase = try Library(database: scratch, preferences: library.preferences)
+    check(afterErase.trash.isEmpty && !afterErase.notes.contains { $0.id == second })
+    let remaining = try afterErase.open(original)
+    check(remaining == body)
+    print("Passed last-note deletion, restore, folder deletion and permanent removal")
 }

@@ -3,6 +3,7 @@ import SwiftUI
 let pink = NSColor(srgbRed: 1, green: 107/255, blue: 128/255, alpha: 1)
 
 struct Notes: View {
+    @State private var showingTrash = false
     @State private var frames: [String: CGRect] = [:]
     @State private var viewport: CGSize = .zero
     @GestureState private var drag: (id: Int64, location: CGPoint)?
@@ -10,6 +11,10 @@ struct Notes: View {
     let open: (Int64) -> Void
     let create: (String?) -> Void
     let move: (Int64, String?) -> Void
+    let discard: (Int64) -> Void
+    let restore: (Int64) -> Void
+    let erase: (NoteSummary) -> Void
+    let deleteFolder: (String) -> Void
     let newFolder: () -> Void
 
     var body: some View {
@@ -18,6 +23,37 @@ struct Notes: View {
                 VStack(alignment: .leading, spacing: 2) {
                     section(nil)
                     ForEach(library.folders, id: \.self) { folder in section(folder) }
+                    if !library.trash.isEmpty {
+                        Button { showingTrash.toggle() } label: {
+                            HStack {
+                                Label("Trash (\(library.trash.count))", systemImage: "trash")
+                                Spacer()
+                                Image(systemName: showingTrash ? "chevron.down" : "chevron.right")
+                                    .font(.caption).accessibilityHidden(true)
+                            }.frame(minHeight: 30).contentShape(Rectangle())
+                        }.buttonStyle(.plain).padding(.top, 12).padding(.horizontal, 6)
+                            .accessibilityIdentifier("toggle-trash")
+                            .accessibilityValue(showingTrash ? "Expanded" : "Collapsed")
+                            .onDisappear { showingTrash = false }
+                        if showingTrash {
+                            ForEach(library.trash) { note in
+                                HStack {
+                                    Text(note.title).lineLimit(1).help(note.title)
+                                    Spacer()
+                                    Button { restore(note.id) } label: {
+                                        Image(systemName: "arrow.uturn.backward").frame(width: 24, height: 24)
+                                    }.accessibilityLabel("Restore \(note.title)").help("Restore note")
+                                    Button(role: .destructive) { erase(note) } label: {
+                                        Image(systemName: "trash").frame(width: 24, height: 24)
+                                    }.accessibilityLabel("Delete \(note.title) permanently").help("Delete permanently")
+                                }.buttonStyle(.borderless).padding(.horizontal, 6)
+                                .contextMenu {
+                                    Button("Restore") { restore(note.id) }
+                                    Button("Delete Permanently…", role: .destructive) { erase(note) }
+                                }
+                            }
+                        }
+                    }
                 }.padding(.horizontal, 10).padding(.top, 4)
             }.tint(Color(pink)).coordinateSpace(name: "sidebar")
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { viewport = $0 }
@@ -69,6 +105,8 @@ struct Notes: View {
                         Image(systemName: "plus").frame(width: 24, height: 24).contentShape(Rectangle())
                     }.accessibilityLabel("New note in \(name)").buttonStyle(.borderless)
                 }
+            }.contextMenu {
+                if let folder { Button("Delete Folder…", role: .destructive) { deleteFolder(folder) } }
             }.padding(.top, folder == nil ? 0 : 8)
             ForEach(library.notes.filter { $0.folder == folder }) { note in
                 sidebarRow {
@@ -87,11 +125,14 @@ struct Notes: View {
                     ForEach(library.folders.filter { $0 != note.folder }, id: \.self) { name in
                         Button("Move to \(name)") { move(note.id, name) }
                     }
+                    Divider()
+                    Button("Move to Trash", role: .destructive) { discard(note.id) }
                 }
             }
         }
         .background(hovering ? Color(pink).opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 6))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("sidebar")) } action: { frames[name] = $0 }
+        .onDisappear { frames.removeValue(forKey: name) }
     }
 }
 

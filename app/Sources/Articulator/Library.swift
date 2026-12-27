@@ -18,7 +18,7 @@ struct Draft: Sendable {
     }
 
     func write(_ db: Database) throws {
-        try db.execute(sql: "UPDATE note SET body = ?, title = ? WHERE id = ?", arguments: [body, title, id])
+        try db.execute(sql: "UPDATE note SET body = ?, title = ? WHERE id = ? AND trashed = 0", arguments: [body, title, id])
         guard db.changesCount == 1 else { throw CocoaError(.fileNoSuchFile) }
     }
 }
@@ -27,6 +27,7 @@ struct Draft: Sendable {
 final class Library: ObservableObject {
     let database: DatabaseQueue
     @Published private(set) var notes: [NoteSummary]
+    @Published private(set) var trash: [NoteSummary]
     @Published private(set) var folders: [String]
     @Published private(set) var selected: Int64
 
@@ -68,21 +69,26 @@ final class Library: ObservableObject {
                 INSERT INTO session VALUES (1, last_insert_rowid());
                 """)
         }
+        migrations.registerMigration("trash") { db in
+            try db.execute(sql: "ALTER TABLE note ADD COLUMN trashed INTEGER NOT NULL DEFAULT 0")
+        }
         try migrations.migrate(database)
-        let (list, names, last) = try database.read { db in
-            (try NoteSummary.fetchAll(db, sql: "SELECT id, title, folder FROM note ORDER BY id DESC"),
+        let (list, removed, names, last) = try database.read { db in
+            (try NoteSummary.fetchAll(db, sql: "SELECT id, title, folder FROM note WHERE trashed = 0 ORDER BY id DESC"),
+             try NoteSummary.fetchAll(db, sql: "SELECT id, title, folder FROM note WHERE trashed = 1 ORDER BY id DESC"),
              try String.fetchAll(db, sql: "SELECT name FROM folder ORDER BY name"),
              try Int64.fetchOne(db, sql: "SELECT selected FROM session"))
         }
         guard let last, list.contains(where: { $0.id == last }) else { throw CocoaError(.fileReadCorruptFile) }
         notes = list
+        trash = removed
         folders = names
         selected = last
     }
 
     func open(_ id: Int64) throws -> String {
         let body = try database.write { db in
-            guard let body = try String.fetchOne(db, sql: "SELECT body FROM note WHERE id = ?", arguments: [id])
+            guard let body = try String.fetchOne(db, sql: "SELECT body FROM note WHERE id = ? AND trashed = 0", arguments: [id])
                 else { throw CocoaError(.fileNoSuchFile) }
             try db.execute(sql: "UPDATE session SET selected = ?", arguments: [id])
             return body
@@ -108,6 +114,67 @@ final class Library: ObservableObject {
             try db.execute(sql: "UPDATE note SET folder = ? WHERE id = ?", arguments: [folder, id])
         }
         notes[i].folder = folder
+    }
+
+    func discard(_ id: Int64) throws -> String? {
+        guard let note = notes.first(where: { $0.id == id }) else { return nil }
+        let switching = id == selected
+        let next = notes.first { $0.id != id && $0.folder == note.folder } ?? notes.first { $0.id != id }
+        let replacement: (NoteSummary, String)? = try database.write { db in
+            try db.execute(sql: "UPDATE note SET trashed = 1 WHERE id = ? AND trashed = 0", arguments: [id])
+            guard db.changesCount == 1 else { throw CocoaError(.fileNoSuchFile) }
+            guard switching else { return nil }
+            let target: NoteSummary
+            if let next {
+                target = next
+            } else {
+                try db.execute(sql: "INSERT INTO note DEFAULT VALUES")
+                target = NoteSummary(id: db.lastInsertedRowID, title: "New Note", folder: nil)
+            }
+            guard let body = try String.fetchOne(db, sql: "SELECT body FROM note WHERE id = ? AND trashed = 0", arguments: [target.id])
+                else { throw CocoaError(.fileNoSuchFile) }
+            try db.execute(sql: "UPDATE session SET selected = ?", arguments: [target.id])
+            return (target, body)
+        }
+        if let (target, _) = replacement {
+            if next == nil { notes.append(target) }
+            selected = target.id
+        }
+        notes.removeAll { $0.id == id }
+        trash.insert(note, at: 0)
+        return replacement?.1
+    }
+
+    func restore(_ id: Int64) throws -> String {
+        guard let note = trash.first(where: { $0.id == id }) else { throw CocoaError(.fileNoSuchFile) }
+        let body = try database.write { db in
+            guard let body = try String.fetchOne(db, sql: "SELECT body FROM note WHERE id = ? AND trashed = 1", arguments: [id])
+                else { throw CocoaError(.fileNoSuchFile) }
+            try db.execute(sql: "UPDATE note SET trashed = 0 WHERE id = ?", arguments: [id])
+            try db.execute(sql: "UPDATE session SET selected = ?", arguments: [id])
+            return body
+        }
+        trash.removeAll { $0.id == id }
+        notes.insert(note, at: 0)
+        selected = id
+        return body
+    }
+
+    func erase(_ id: Int64) throws {
+        try database.write { db in
+            try db.execute(sql: "DELETE FROM note WHERE id = ? AND trashed = 1", arguments: [id])
+        }
+        trash.removeAll { $0.id == id }
+    }
+
+    func deleteFolder(_ name: String) throws {
+        try database.write { db in
+            try db.execute(sql: "UPDATE note SET folder = NULL WHERE folder = ?", arguments: [name])
+            try db.execute(sql: "DELETE FROM folder WHERE name = ?", arguments: [name])
+        }
+        for i in notes.indices where notes[i].folder == name { notes[i].folder = nil }
+        for i in trash.indices where trash[i].folder == name { trash[i].folder = nil }
+        folders.removeAll { $0 == name }
     }
 
     func saved(_ draft: Draft) {
