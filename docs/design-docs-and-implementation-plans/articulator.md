@@ -4,6 +4,8 @@ Read this and the [implementation plan](articulator-plan.md) at the start of eac
 
 Articulator is a native Mac notes app. You can write, save, and reopen notes without a model or a network connection. Writing assistance runs only when you ask for it.
 
+**Version 1.0 (build 1).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. ⌘K shows fixed examples only. Live craft recommendations are deferred.
+
 > "none of these trigger on their own"
 
 Typing, pausing, selecting text, and opening a note never trigger assistance. There is no passive highlighting or monitoring of other apps. Autosave works independently.
@@ -59,7 +61,7 @@ Keep facts, intent, uncertainty, and voice. "It might help" must never become "I
 
 Gemini judges wording and meaning. Let the writer review complete rewrites without local keyword, number or grammar checks. Preserve the courtesy of a request without requiring the same modal verb. “If you could let us know” can become “Please let us know.”
 
-### Find Rayvel patterns
+### Find Rayvel patterns (after v1)
 
 > "i'd use it only on the second pass of the doc."
 

@@ -1,6 +1,6 @@
 # Articulator implementation plan
 
-**Next step.** Gather feedback from actual writing on ⌘J and ⌘L. Check for lost qualifications, causal links, or voice in longer rewrites. Measure shortcut to visible result. Craft remains the next feature.
+**Next step.** Use v1.0 for everyday writing. Development is paused until the writer wants to resume. Keep the installed copy in `~/Applications/Articulator.app` separate from development builds.
 
 **Current state.** The native editor stores notes and Trash in `~/Library/Application Support/Articulator/Notes.sqlite` and restores the last selected note. ⌘J and ⌘L use Gemini with the Rayvel word bank. ⌘I uses a separate optional phrase bank. Craft shows fixed examples.
 
@@ -134,6 +134,8 @@ Flash with Rayvel preserved “I think it might help” while cutting filler and
 - [ ] Compare complete rewrites for clarity, fidelity, and voice. Reject changes that invent facts or strengthen claims. Record time to a readable rewrite. Allow normal inference latency.
 
 ### B4. Find craft patterns
+
+Deferred beyond v1. The taste guide directly references 33 of 190 pattern IDs. Preserve the distinction between taste evidence and the full pattern library. The preliminary local trial did not establish a reliable ranking method. Skip Apple Foundation Models in future comparisons. No hosted craft comparison has run and no architecture is settled.
 
 - [ ] Build cases with subtle structural matches, multiple plausible techniques, serious and playful contexts, and no useful match. Include atomic and compound patterns.
 - [ ] Compare a complete compact catalog plus current taste with richer source context, semantic shortlists, and a model that identifies opportunities before retrieval. Check whether shortlists discard useful patterns. Test cached prompts separately.
