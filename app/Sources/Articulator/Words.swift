@@ -206,7 +206,7 @@ struct Gemini: WordProvider {
         }
         prompt += String(decoding: data, as: UTF8.self)
         if case .clarity = request {
-            prompt += "\nIf there is no real filler, buried point, or wordy description, return unchanged. Do not guess missing referents. Retain each explicit uncertainty marker (including might, could, probably and I think) with its original claim. If a risk is followed by a conditional instruction, preserve BOTH the risk statement and the instruction."
+            prompt += "\nIf there is no real filler, buried point, or wordy description, return unchanged. Do not guess missing referents. Retain uncertainty markers with their original claims. Distinguish a polite request like 'if you could let us know' from a prediction like 'it could fail'. You may simplify a request while preserving its warmth and politeness. If a risk is followed by a conditional instruction, preserve BOTH the risk statement and the instruction."
         } else if let chosen = input.chosen, let excluded = input.exclude {
             prompt += """
 

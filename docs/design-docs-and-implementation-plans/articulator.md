@@ -50,6 +50,8 @@ The current implementation uses the Gemini Flash endpoint and the same 913 Rayve
 
 Keep facts, intent, uncertainty, and voice. "It might help" must never become "It will help." Leave clear writing alone. Keep craft recommendations separate from this command.
 
+Preserve the courtesy of a request without requiring the same modal verb. “If you could let us know” can become “Please let us know.” A polite request elsewhere in the rewrite cannot compensate for removing uncertainty from a factual claim.
+
 ### Find Rayvel patterns
 
 > "i'd use it only on the second pass of the doc."

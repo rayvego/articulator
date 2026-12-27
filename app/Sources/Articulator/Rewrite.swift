@@ -25,8 +25,7 @@ enum Rewrite: Equatable, Sendable {
             guard numbers(body) == numbers(original) else {
                 throw WordError.message("The rewrite changed a number. Your original is unchanged.")
             }
-            let tentative = /\b(may|might|could|perhaps|possibly|probably|maybe|I think|I suspect)\b/.ignoresCase()
-            if original.contains(tentative) && !body.contains(tentative) {
+            if hasTentativeClaim(original) && !hasTentativeClaim(body) {
                 throw WordError.message("The rewrite may sound too certain. Your original is unchanged.")
             }
             let leading = original.prefix(while: \.isWhitespace)
@@ -34,5 +33,12 @@ enum Rewrite: Equatable, Sendable {
             let replacement = String(leading) + body + String(trailing)
             return replacement == original ? .unchanged : .edited(replacement)
         }
+    }
+
+    private static func hasTentativeClaim(_ text: String) -> Bool {
+        // A request can be rephrased with “please” without changing a claim's certainty.
+        let request = /\b(?:if\s+you\s+could|could\s+you)\s+(?:please\s+|kindly\s+)?(?:let|tell|share|send|check|give|reply|confirm|provide|review|help|explain|take|look|forward|update)\b/.ignoresCase()
+        let claims = text.replacing(request, with: " ")
+        return claims.contains(/\b(may|might|could|perhaps|possibly|probably|maybe|I think|I suspect)\b/.ignoresCase())
     }
 }

@@ -116,6 +116,8 @@ The first trial compared an unaided control with all 926 unique word entries. Al
 
 ### B3. Rewrite for clarity
 
+The uncertainty check originally blocked a polite request containing “if you could let us know”. `make -C app verify` reproduced that failure. Check common polite request forms separately on both sides of the edit, including a case where the rewrite adds “Could you check?” but drops uncertainty from a prediction. The check remains heuristic.
+
 - [x] Adapted the earlier clarity rules for selected text. `make -C app clarity-smoke` uses an environment-only `GEMINI_API_KEY` and eight synthetic inputs, comparing Flash and Flash-Lite with Rayvel against Flash alone. Personal writing was excluded.
 
 Flash with Rayvel preserved “I think it might help” while cutting filler and produced “a perfunctory review”, “tenuous” and “sheepishly”. The control also found these words. This pilot does not establish a quality gain from the bank. Flash-Lite sometimes turned uncertainty into advice. Use Flash provisionally. The conditional shipping example lost part of the explanation in one run. The final prompt explicitly preserves uncertainty markers and risk statements. It left that example and a vague request unchanged. The eight Flash calls with Rayvel took 1.02–1.36 seconds each from provider invocation through parsing, with one sample per passage, unknown cache state and no UI rendering. Repeat before drawing latency conclusions.

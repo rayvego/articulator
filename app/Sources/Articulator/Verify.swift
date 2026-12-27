@@ -127,6 +127,13 @@ func verify(_ editor: Editor) async {
     check(width() == initial && text.selectedRange() == selection && text.string == prefix)
     let draft = "She, like, smiled in a way that showed she was a little embarrassed."
     check((try? Rewrite.parse(#"{"status":"edited","replacement":"It will help."}"#, original: "It might help.")) == nil)
+    let polite = #"{"status":"edited","replacement":"Please share your feedback."}"#
+    for request in ["If you could let us know your thoughts.", "Could you please share your feedback?"] {
+        check((try? Rewrite.parse(polite, original: request)) == .edited("Please share your feedback."), "Polite request")
+    }
+    let overstated = #"{"status":"edited","replacement":"The update will cause delays. Could you check?"}"#
+    check((try? Rewrite.parse(overstated, original: "The update could cause delays. Please check.")) == nil,
+          "A polite request cannot stand in for a tentative claim")
     check((try? Rewrite.parse(#"{"status":"edited","replacement":"Save 12."}"#, original: "Save 21.")) == nil)
     check((try? Rewrite.parse(#"{"status":"edited","replacement":""}"#, original: draft)) == nil)
     text.string = "Before.  \(draft)\nAfter."
