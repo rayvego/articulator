@@ -4,7 +4,8 @@ import GRDB
 struct FixtureWords: WordProvider {
     func stream(_ request: WordRequest, receive: @escaping @MainActor @Sendable (String) -> Void) async throws {
         switch request {
-        case .meaning: await receive("A feeling that your effort will change nothing.")
+        case .meaning:
+            await receive(#"{"meaning":"A feeling that your effort will change nothing.","examples":["She sensed the futility of arguing.","The empty nets drove home the futility of our search."]}"#)
         case .suggestions(let query):
             if query.passage.before == "Offline fixture" { throw URLError(.notConnectedToInternet) }
             if query.kind == .adverb { await receive("glibly"); return }
@@ -81,6 +82,10 @@ func verify(_ editor: Editor) async {
     do { try png.write(to: URL(fileURLWithPath: ".build/editor.png")) }
     catch { print(error); exit(1) }
     key("\u{F701}")
+    editor.lookup?.meaning(1)
+    try? await Task.sleep(for: .milliseconds(80))
+    check(editor.lookup?.page.meanings["futility"]?.examples.count == 2)
+    capture("meaning")
     undo.beginUndoGrouping()
     key("\r")
     undo.endUndoGrouping()

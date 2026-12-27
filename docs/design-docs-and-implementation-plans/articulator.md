@@ -32,7 +32,7 @@ When the feeling is ambiguous, cover several plausible interpretations. When con
 
 For example, "He explained the fix fluently but skipped the hard part" gives **glibly** a reason to appear. "He assumed without a second thought that everyone agreed" points toward **blithely**. Both entries occur in Rayvel. Use the distinction to test whether earlier lines affect the suggestions.
 
-Request a meaning for one suggestion to see just the sense that fits. For "a pointed observation", explain the implied criticism. Omit the senses about physical shape.
+Request a meaning for one suggestion to see a short definition followed by two numbered example sentences. Both examples use the chosen expression in the same sense as the passage. For "a pointed observation", explain the implied criticism. Omit the senses about physical shape.
 
 Use ↑ and ↓ to choose, Tab for a meaning, → for related suggestions, ← to return, and Return to accept. The part of speech starts at Any on each lookup. The app remembers the last style.
 

@@ -27,7 +27,8 @@ struct WordSmoke {
             let words = try await run(.suggestions(WordQuery(passage: passage, kind: .any, reach: .precise,
                                                              anchor: nil, exclude: [])))
             if !description.isEmpty {
-                _ = try await run(.meaning(passage, words[0]))
+                let response = try await run(.meaning(passage, words[0]))
+                _ = try WordMeaning.parse(response[0], for: words[0])
                 _ = try await run(.suggestions(WordQuery(passage: passage, kind: .any, reach: .precise,
                                                          anchor: words[0], exclude: words)))
             }

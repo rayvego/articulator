@@ -136,6 +136,8 @@ The first trial compared an unaided control with all 926 unique word entries. Al
 
 ## Word integration
 
+Expanded meanings use a structured Gemini response. The app checks for a definition and two distinct examples containing the expression before displaying or caching them. Verified with a live synthetic lookup for “bittersweet” and a full-window capture of “futility”.
+
 The writer brought contextual meanings into scope. `make -C app ui` uses an isolated provider. XCUITest exercised Tab, related choices, Back, insertion, selection replacement with a phrase, and undo. `make -C app capture` checked rapid filter changes, dismissal, note switching, a simulated offline error, writing after the error, rapid panel reversal and injected Reduce Motion. Inspected full windows with both panels open and closed. System Reduce Motion, VoiceOver, Keychain persistence across builds, and provider billing errors still need manual verification.
 
 `make -C app word-smoke` uses `GEMINI_API_KEY` for five live requests on synthetic text with the app’s Swift provider. The bundled bank contains 913 single words. Local notes are never used by this check.

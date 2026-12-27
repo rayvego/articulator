@@ -85,6 +85,8 @@ final class EditorTests: XCTestCase {
         app.typeKey(.downArrow, modifierFlags: [])
         app.typeKey(.tab, modifierFlags: [])
         XCTAssertTrue(app.staticTexts["A feeling that your effort will change nothing."].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["She sensed the futility of arguing."].exists)
+        XCTAssertTrue(app.staticTexts["The empty nets drove home the futility of our search."].exists)
         app.typeKey(.rightArrow, modifierFlags: [])
         XCTAssertTrue(app.buttons["helplessness"].waitForExistence(timeout: 2))
         app.typeKey(.leftArrow, modifierFlags: [])

@@ -6,14 +6,18 @@ final class WordSession: ObservableObject {
         let anchor: String?
         var words: [String] = []
         var selected = 0
-        var meanings: [String: String] = [:]
+        var meanings: [String: WordMeaning] = [:]
         var error: String?
         var current: String? { words.indices.contains(selected) ? words[selected] : nil }
     }
 
     @Published private(set) var page = Page(anchor: nil)
     @Published private(set) var loading = false
-    @Published private(set) var definition: String?
+    enum Definition: Equatable {
+        case status(String)
+        case ready(WordMeaning)
+    }
+    @Published private(set) var definition: Definition?
     @Published private(set) var kind = WordKind.any
     @Published private(set) var reach: Reach
     private var history: [Page] = []
@@ -107,18 +111,21 @@ final class WordSession: ObservableObject {
         select(index)
         focus()
         guard !close, let word = page.current else { return }
-        if let saved = page.meanings[word] { definition = saved; return }
-        definition = "Looking up meaning…"
+        if let saved = page.meanings[word] { definition = .ready(saved); return }
+        definition = .status("Looking up meaning…")
         meaningTask = Task { [weak self, provider, passage] in
             do {
                 try await provider.stream(.meaning(passage, word)) { [weak self] answer in
                     guard !Task.isCancelled else { return }
-                    self?.page.meanings[word] = answer
-                    self?.definition = answer
+                    do {
+                        let meaning = try WordMeaning.parse(answer, for: word)
+                        self?.page.meanings[word] = meaning
+                        self?.definition = .ready(meaning)
+                    } catch { self?.definition = .status(error.localizedDescription) }
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                self?.definition = error.localizedDescription
+                self?.definition = .status(error.localizedDescription)
             }
         }
     }
@@ -203,8 +210,22 @@ struct WordPanel: View {
                     Image(systemName: "chevron.right").frame(width: 26, height: 28).contentShape(Rectangle())
                 }.accessibilityLabel("More like \(word)").help("More like this (→)")
             }.buttonStyle(.plain).foregroundStyle(Color.primary.opacity(0.75))
-            if selected, let meaning = session.definition {
-                Text(meaning).fixedSize(horizontal: false, vertical: true).padding(.bottom, 6)
+            if selected, let definition = session.definition {
+                VStack(alignment: .leading, spacing: 6) {
+                    switch definition {
+                    case .status(let message): Text(message)
+                    case .ready(let entry):
+                        Text("Meaning").font(.caption.weight(.semibold)).foregroundStyle(Color.primary.opacity(0.75))
+                        Text(entry.meaning)
+                        Text("Examples").font(.caption.weight(.semibold)).foregroundStyle(Color.primary.opacity(0.75)).padding(.top, 4)
+                        ForEach(entry.examples.indices, id: \.self) { i in
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text("\(i + 1).").foregroundStyle(.secondary)
+                                Text(entry.examples[i])
+                            }
+                        }
+                    }
+                }.fixedSize(horizontal: false, vertical: true).padding(.bottom, 10)
             }
         }
         .padding(.horizontal, 6).padding(.vertical, 2)
