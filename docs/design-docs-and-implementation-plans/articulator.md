@@ -66,7 +66,7 @@ The adjacent `../2026-rayvel/craft/` directory is the source of truth. Treat it 
 * `indexes/patterns.jsonl` and `indexes/compound-patterns.jsonl` point to the canonical Markdown files. Read those files for requirements, mechanisms, and examples that the indexes omit.
 * `taste/current-taste-model.md` describes current preferences. Historical snapshots are evidence of earlier tastes.
 
-The existing `suggestion-prompt.md`, `prompt-review.md`, `run-suggestion-trial.py`, and `suggestion-trial.md` are local material for clarity experiments. Reuse relevant examples and meaning-preservation rules. Earlier full-draft workflows do not define the selection commands.
+The [initial clarity trial](../../experiments/clarity/initial-trial/) groups the prompt, runner, local annotated drafts, reviewed results, and raw replies. Reuse relevant examples and meaning-preservation rules. Earlier full-draft workflows do not define the selection commands.
 
 ## Proposals to confirm during implementation
 

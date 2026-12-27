@@ -10,7 +10,7 @@ Articulator helps me say what I mean in words I'd use. It catches places where I
 | **Ask** | An important detail is missing, and plausible readings would lead to different edits. | Quote the unclear wording and ask one direct question: "What was it estimating?" If I need to check an earlier message, say so. Use my answer to suggest wording. |
 | **Leave it alone** | The intended reader already knows what I mean, or an edit would only change the tone, length, or level of formality. | Give no suggestion. |
 
-Read the surrounding text and use what is known about the recipient. In [#23](../../prompt-review.md#23-claude-code--1014-utc), "ran the two things you said" works when the two tasks are clear from the previous exchange. "Other changes" can point to a list the recipient just gave me. In the same prompt, "the other things from dimension's panel" could be "the other settings." "Persist" fits if the feature should retain the selection for later use. The decision depends on what each phrase communicates, even within one prompt.
+Read the surrounding text and use what is known about the recipient. In [#23](../../experiments/clarity/initial-trial/prompt-review.md#23-claude-code--1014-utc), "ran the two things you said" works when the two tasks are clear from the previous exchange. "Other changes" can point to a list the recipient just gave me. In the same prompt, "the other things from dimension's panel" could be "the other settings." "Persist" fits if the feature should retain the selection for later use. The decision depends on what each phrase communicates, even within one prompt.
 
 ## What to catch
 
@@ -36,7 +36,7 @@ When I explain why a suggestion missed or flag wording the engine overlooked, us
 
 ## First review
 
-Use the [trial prompt](../../suggestion-prompt.md) with original drafts from [the prompt review](../../prompt-review.md). Leave out the annotations until after the first run. Supply earlier messages where they establish a reference. Judge the engine's decision before judging its wording.
+Use the [trial prompt](../../experiments/clarity/initial-trial/suggestion-prompt.md) with original drafts from [the prompt review](../../experiments/clarity/initial-trial/prompt-review.md). Leave out the annotations until after the first run. Supply earlier messages where they establish a reference. Judge the engine's decision before judging its wording.
 
 | Case | Expected behavior |
 | --- | --- |
