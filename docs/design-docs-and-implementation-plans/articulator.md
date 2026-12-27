@@ -68,6 +68,14 @@ The adjacent `../2026-rayvel/craft/` directory is the source of truth. Treat it 
 
 The [initial clarity trial](../../experiments/clarity/initial-trial/) groups the prompt, runner, local annotated drafts, reviewed results, and raw replies. Reuse relevant examples and meaning-preservation rules. Earlier full-draft workflows do not define the selection commands.
 
+## Development and verification
+
+Start with Swift Command Line Tools and a native window. Keep typing, selection, and undo in one live text view. The helper reads a snapshot on demand. Test the interaction with fixed examples before adding persistence or inference. Mark temporary notes and examples clearly.
+
+Verify changes at three levels. Test data and editing behavior with repeatable fixtures. Exercise the running app with XCUITest and inspect screenshots for focus, selection, spacing, and clipping. Profile optimized builds with Instruments on the target Mac. An in-process AppKit check can catch editing errors early, but cannot establish that system shortcuts, launch, and desktop interaction work end to end.
+
+Keep verification data separate from personal notes. Report which checks ran, what failed, and what still needs Xcode or permission. The writer judges voice, suggestion quality, and typing feel.
+
 ## Proposals to confirm during implementation
 
 * Try `⌘J` for words, `⌘L` for clarity, and `⌘K` for craft. Check native shortcut conflicts. Try arrow keys, Return to insert, and Escape to dismiss. Decide how to request a part of speech in the prototype.
