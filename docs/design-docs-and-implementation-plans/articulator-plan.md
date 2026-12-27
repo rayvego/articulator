@@ -2,7 +2,7 @@
 
 **Next step.** Gather feedback from actual writing on ⌘J and ⌘L. Check for lost qualifications, causal links, or voice in longer rewrites. Measure shortcut to visible result. Craft remains the next feature.
 
-**Current state.** The native editor stores notes in `~/Library/Application Support/Articulator/Notes.sqlite` and restores the last selected note. ⌘J and ⌘L use Gemini with the Rayvel word bank. Craft shows fixed examples.
+**Current state.** The native editor stores notes in `~/Library/Application Support/Articulator/Notes.sqlite` and restores the last selected note. ⌘J and ⌘L use Gemini with the Rayvel word bank. ⌘I uses a separate optional phrase bank. Craft shows fixed examples.
 
 At every session start and after compaction, read [product decisions](articulator.md) and this plan. Check the current checkout before resuming. Update the next step and current state at each stopping point. Record new product decisions in the companion doc. Commit both with the work they describe.
 
@@ -145,6 +145,8 @@ Flash with Rayvel preserved “I think it might help” while cutting filler and
 - [ ] Review the finished behavior against the product doc. Move stable implementation facts to `docs/codebase-context/` and list any remaining work here.
 
 ## Word integration
+
+`make -C app ui` passed five tests including ⌘I, Tab, related phrases, Back, insertion and undo. `make -C app capture` checked selection replacement and undo, and the complete window was inspected with both panels open and closed. Compared the signed resource with the source: 842 headings, 840 distinct. `make -C app phrase-smoke` tested Gemini using synthetic text and three generic phrases. It returned eight choices, a meaning, two examples and eight distinct follow-ups. The full bank was kept local. First-use consent and live quality with the full bank remain untested.
 
 Expanded meanings use a structured Gemini response. The app checks for a definition and two distinct examples containing the expression before displaying or caching them. Verified with a live synthetic lookup for “bittersweet” and a full-window capture of “futility”.
 

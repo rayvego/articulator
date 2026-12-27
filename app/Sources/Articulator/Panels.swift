@@ -99,11 +99,15 @@ struct Helper: View {
         VStack(alignment: .leading, spacing: 16) {
             if command == .craft { Text("Fixed examples").font(.subheadline.weight(.semibold)) }
             switch command {
+            case .phrases:
+                Text("Idioms and phrases").font(.headline)
+                Text("Write a few words or select a description, then press ⌘I.")
             case .words:
                 Text("Find a word").font(.headline)
                 Text(WordError.insufficientContext.localizedDescription)
             case nil:
                 Text("⌘J   Find a word")
+                Text("⌘I   Find an idiom or phrase")
                 Text("Place the cursor where a word belongs, or select a description to replace.").foregroundStyle(.secondary)
                 Text("⌘L   Rewrite for clarity")
                 Text("Select the passage you want to revise.").foregroundStyle(.secondary)

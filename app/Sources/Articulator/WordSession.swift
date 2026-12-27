@@ -25,18 +25,20 @@ final class WordSession: ObservableObject {
     private var listTask: Task<Void, Never>?
     private var meaningTask: Task<Void, Never>?
     let passage: Passage
+    let phrases: Bool
     let provider: any WordProvider
     let preferences: UserDefaults
     let focus: () -> Void
     let insert: (String) -> Void
     var canGoBack: Bool { !history.isEmpty }
 
-    init(passage: Passage, provider: any WordProvider, preferences: UserDefaults,
+    init(passage: Passage, provider: any WordProvider, preferences: UserDefaults, phrases: Bool,
          focus: @escaping () -> Void, insert: @escaping (String) -> Void) {
         self.passage = passage
+        self.phrases = phrases
         self.provider = provider
         self.preferences = preferences
-        reach = Reach(rawValue: preferences.string(forKey: "wordReach") ?? "") ?? .precise
+        reach = Reach(rawValue: preferences.string(forKey: phrases ? "phraseReach" : "wordReach") ?? "") ?? .precise
         self.focus = focus
         self.insert = insert
     }
@@ -53,7 +55,7 @@ final class WordSession: ObservableObject {
         page = Page(anchor: anchor)
         loading = true
         let excluded = history.flatMap(\.words)
-        let query = WordQuery(passage: passage, kind: kind, reach: reach, anchor: anchor, exclude: excluded)
+        let query = WordQuery(passage: passage, kind: kind, reach: reach, anchor: anchor, exclude: excluded, phrases: phrases)
         listTask = Task { [weak self, provider] in
             do {
                 try await provider.stream(.suggestions(query)) { [weak self] word in
@@ -83,7 +85,7 @@ final class WordSession: ObservableObject {
 
     func style(_ value: Reach) {
         reach = value
-        preferences.set(value.rawValue, forKey: "wordReach")
+        preferences.set(value.rawValue, forKey: phrases ? "phraseReach" : "wordReach")
         history.removeAll()
         load()
     }
@@ -161,14 +163,16 @@ struct WordPanel: View {
                         .labelStyle(.iconOnly).help("Back (←)")
                 }
                 Text(session.page.anchor.map { "Like “\($0)”" } ??
-                     (session.passage.description.isEmpty ? "Next word" : "For your selection"))
+                     (session.phrases ? "Idioms and phrases" : session.passage.description.isEmpty ? "Next word" : "For your selection"))
                     .font(.headline).lineLimit(2)
                 Spacer()
                 if session.loading { ProgressView().controlSize(.small) }
             }
             HStack {
-                Picker("Part of speech", selection: Binding(get: { session.kind }, set: session.filter)) {
-                    ForEach(WordKind.allCases, id: \.self) { Text($0.rawValue) }
+                if !session.phrases {
+                    Picker("Part of speech", selection: Binding(get: { session.kind }, set: session.filter)) {
+                        ForEach(WordKind.allCases, id: \.self) { Text($0.rawValue) }
+                    }
                 }
                 Picker("Style", selection: Binding(get: { session.reach }, set: session.style)) {
                     ForEach(Reach.allCases, id: \.self) { Text($0.rawValue) }
@@ -181,7 +185,7 @@ struct WordPanel: View {
                             row(index, word).id(word)
                         }
                         if session.page.needsContext {
-                            Text(WordError.insufficientContext.localizedDescription)
+                            Text(session.phrases ? "Write a few words or select a description, then press ⌘I." : WordError.insufficientContext.localizedDescription)
                         } else if let error = session.page.error {
                             Text(error).font(.callout).padding(.vertical, 8)
                             Button("Retry") { session.load(anchor: session.page.anchor) }
@@ -206,6 +210,7 @@ struct WordPanel: View {
             HStack(spacing: 2) {
                 Button { session.insert(word) } label: {
                     Text(word).font(.body.weight(selected ? .semibold : .regular))
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(selected ? Color(pink) : Color.primary)
                         .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading).contentShape(Rectangle())
                 }.accessibilityAddTraits(selected ? .isSelected : [])

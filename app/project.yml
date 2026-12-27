@@ -20,6 +20,8 @@ targets:
       - Sources/Articulator
       - path: .build/Rayvel.txt
         buildPhase: resources
+      - path: .build/Phrases.txt
+        buildPhase: resources
     dependencies:
       - package: GRDB
         product: GRDB

@@ -13,6 +13,7 @@ Typing, pausing, selecting text, and opening a note never trigger assistance. Th
 | Command | When you use it | What matters most |
 | --- | --- | --- |
 | Find a word | Mid-sentence, at the cursor | Get useful choices on screen fast enough to keep writing. |
+| Find an idiom or phrase | At the cursor or with a description selected | Find a multiword expression that fits the sentence. |
 | Rewrite for clarity | With a sentence selected | Preserve meaning and voice. A normal AI response time is fine. |
 | Find Rayvel patterns | With a sentence selected on a second pass | Find a genuinely useful technique. A longer wait is fine. |
 
@@ -39,6 +40,12 @@ Request a meaning for one suggestion to see a short definition followed by two n
 Use ↑ and ↓ to choose, Tab for a meaning, → for related suggestions, ← to return, and Return to accept. The part of speech starts at Any on each lookup. The app remembers the last style.
 
 The first implementation requests Gemini 3.5 Flash. Before the first lookup, explain what Google receives and request a key. Keep it in memory unless the writer chooses Keychain. Each lookup sends up to 1,200 characters before and 240 after the target, and any selected description (maximum 2,000 UTF-16 units). Suggestions include the single-word Rayvel bank. Related suggestions add the chosen word and previous choices. Meanings send the passage and chosen expression only. Never send the source definitions or examples.
+
+### Find an idiom or phrase
+
+⌘I is a separate command. It offers up to eight idioms or phrases of two to twelve words. Use the same keyboard controls as ⌘J, including Tab for the meaning and two examples. The phrase style preference is independent. There is no part-of-speech filter.
+
+The first phrase request each session asks whether to include the 840 distinct headings from `idioms-and-phrases.md` alongside general vocabulary. Some headings contain complete sentences. General Only omits the bank. Both options send the selected description and nearby context to Google. The dedicated phrase bank is exclusive to ⌘I.
 
 ### Rewrite for clarity
 

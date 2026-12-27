@@ -63,6 +63,7 @@ struct WordQuery: Sendable {
     let reach: Reach
     let anchor: String?
     let exclude: [String]
+    var phrases = false
 }
 
 struct WordMeaning: Decodable, Equatable, Sendable {
@@ -114,6 +115,8 @@ struct Gemini: WordProvider {
     let key: String
     let bank: String
     static let vocabulary = (try? Bundle.main.url(forResource: "Rayvel", withExtension: "txt")
+        .map { try String(contentsOf: $0, encoding: .utf8) }) ?? ""
+    static let phrases = (try? Bundle.main.url(forResource: "Phrases", withExtension: "txt")
         .map { try String(contentsOf: $0, encoding: .utf8) }) ?? ""
     enum Model: String { case flash = "gemini-3.5-flash", lite = "gemini-3.5-flash-lite" }
     var model: Model = .flash
@@ -171,13 +174,17 @@ struct Gemini: WordProvider {
             let scope = query.anchor == nil
                 ? "When intent is open, offer genuinely different interpretations, e.g. longing, comparison, motivation, distance, or relief as appropriate. Avoid lists of synonyms. Never force opposite emotions. If the context is specific, vary nuance within that meaning."
                 : "Every answer must retain the chosen expression's meaning here, including BOTH sides of mixed emotions. Prefer phrases over losing a nuance. Vary intensity, register and imagery within that sense. Avoid the excluded choices."
+            let format = query.phrases
+                ? "Offer only multiword idioms and natural phrases, two to twelve words each. Consider the phrase bank alongside common expressions. Adapt tense, pronouns and possessives to the passage. Give only the missing span. Avoid literal translations, placeholders, slash-separated alternatives and full sentences."
+                : "Prefer single words. Allow short phrases up to five words when more apt."
+            if query.phrases { config["maxOutputTokens"] = 320 }
             task = """
             First check whether the passage provides meaningful language. If the selection is gibberish or the surrounding text gives no usable clue, return only NO_CONTEXT. Never interpret random typing as confusion or a request to decipher something. Ignore the word bank when assessing context. A meaningful description alone, short fragment, typo or uncommon word is valid.
             Otherwise suggest eight distinct completions at the gap between before and after. The sentence may continue.
             If description is present, replace it with an expression for that idea. It is the writer's explanation, not text to continue. Preserve specific intent and uncertainty. An isolated description calls for a word or short phrase, not a sentence.
             \(scope) \(style)
             Read each option in place. Match grammar, tense, register and requested part of speech. After 'I felt' prefer adjectives and adjectival phrases. Consider the optional word bank alongside ordinary English. Ignore unsuitable entries. Never invent words.
-            Return just the insertions, best first, one per line. Prefer single words. Allow short phrases up to five words when more apt. No punctuation around answers, numbering, explanations, or duplicate ideas.
+            Return just the insertions, best first, one per line. \(format) No punctuation around answers, numbering, explanations, or duplicate ideas.
             """
             input = Input(passage: query.passage, partOfSpeech: query.kind.rawValue,
                           chosen: query.anchor, exclude: query.exclude)
@@ -204,6 +211,8 @@ struct Gemini: WordProvider {
         var prompt = ""
         switch request {
         case .meaning: break
+        case .suggestions(let query) where query.phrases:
+            if !bank.isEmpty { prompt = "Optional phrase bank:\n\(bank)\n\nPassage:\n" }
         case .suggestions, .clarity:
             if !bank.isEmpty { prompt = "Optional word bank: \(bank)\n" }
         }
@@ -215,6 +224,8 @@ struct Gemini: WordProvider {
 
             Find NEW alternatives for “\(chosen)” that fit the same gap. Include short phrases to capture the nuance. Vary the phrasing and imagery. Keep the original intensity: mild sadness is not despair. Do not repeat any of these: \(excluded.joined(separator: ", ")).
             """
+        } else if case .suggestions(let query) = request, query.phrases {
+            prompt += "\nReturn only multiword phrases and idioms that read naturally in place."
         } else if input.partOfSpeech != nil {
             prompt += "\nStart with the closest fit. For open-ended feelings consider different reactions such as self-doubt, longing, resentment, motivation or relief. If the passage already specifies an emotion, stay within it. Match its intensity. Include short phrases if helpful."
         }
@@ -264,15 +275,17 @@ struct Gemini: WordProvider {
                     await receive(buffer.trimmingCharacters(in: .whitespacesAndNewlines))
                     return
                 }
-            case .suggestions:
+            case .suggestions(let query):
                 var lines = buffer.components(separatedBy: "\n")
                 buffer = done ? "" : lines.removeLast()
                 for raw in lines {
                     let word = raw.trimmingCharacters(in: .whitespacesAndNewlines)
                     if emitted.isEmpty && word == "NO_CONTEXT" { throw WordError.insufficientContext }
-                    guard word.count <= 64, word.contains(where: \.isLetter),
-                          word.split(separator: " ").count <= 5,
-                          word.allSatisfy({ $0.isLetter || " -'’".contains($0) }),
+                    let lengths = query.phrases ? 2...12 : 1...5
+                    let punctuation = query.phrases ? " -'’,&" : " -'’"
+                    guard word.count <= (query.phrases ? 120 : 64), word.contains(where: \.isLetter),
+                          lengths.contains(word.split(separator: " ").count),
+                          word.allSatisfy({ $0.isLetter || punctuation.contains($0) }),
                           !excluded.contains(word.lowercased()), emitted.insert(word.lowercased()).inserted else { continue }
                     await receive(word)
                     if emitted.count == 8 { return }

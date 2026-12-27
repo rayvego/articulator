@@ -11,9 +11,18 @@ struct FixtureWords: WordProvider {
             } else {
                 await receive(#"{"status":"edited","replacement":"She smiled sheepishly."}"#)
             }
+        case .meaning(_, "skirt the issue"):
+            await receive(#"{"meaning":"Avoid discussing the main point.","examples":["Please don’t skirt the issue.","He tried to skirt the issue again."]}"#)
         case .meaning:
             await receive(#"{"meaning":"A feeling that your effort will change nothing.","examples":["She sensed the futility of arguing.","The empty nets drove home the futility of our search."]}"#)
         case .suggestions(let query):
+            if query.phrases {
+                let phrases = query.anchor == nil
+                    ? ["skirt the issue", "beat around the bush", "dance around the question", "avoid getting to the heart of the matter"]
+                    : ["duck the question", "sidestep the point"]
+                for phrase in phrases { await receive(phrase) }
+                return
+            }
             if query.passage.before == "Offline fixture" { throw URLError(.notConnectedToInternet) }
             if query.kind == .adverb { await receive("glibly"); return }
             if query.kind == .adjective { await receive("wistful"); return }
@@ -51,7 +60,7 @@ func verify(_ editor: Editor) async {
     // Synthetic keystrokes share one run loop turn. Give each edit its own event.
     undo.groupsByEvent = false
     func key(_ characters: String, command: Bool = false) {
-        let codes: [String: UInt16] = ["j":38, "k":40, "l":37, "1":18, "2":19,
+        let codes: [String: UInt16] = ["i":34, "j":38, "k":40, "l":37, "1":18, "2":19,
                                       "\u{F701}":125, "\r":36, "\u{1b}":53]
         guard let code = codes[characters], let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
             modifierFlags: command ? .command : [], timestamp: 0,
@@ -84,6 +93,21 @@ func verify(_ editor: Editor) async {
         check((try? Passage(sample, range: NSRange(location: sample.utf16.count, length: 0))) != nil, sample)
     }
     check((try? Passage("I felt asdfasdf", range: NSRange(location: 7, length: 8))) == nil)
+    text.string = ""
+    text.string = "He tried to avoid the real question."
+    text.setSelectedRange((text.string as NSString).range(of: "avoid the real question"))
+    key("i", command: true)
+    for _ in 0..<100 where editor.lookup?.loading == true { try? await Task.sleep(for: .milliseconds(5)) }
+    check(editor.lookup?.page.current == "skirt the issue")
+    editor.lookup?.meaning(0)
+    try? await Task.sleep(for: .milliseconds(80))
+    capture("phrases")
+    undo.beginUndoGrouping()
+    key("\r")
+    undo.endUndoGrouping()
+    check(text.string == "He tried to skirt the issue.")
+    undo.undo()
+    check(text.string == "He tried to avoid the real question.")
     text.string = ""
     let prefix = "It's more like a sense of "
     undo.beginUndoGrouping()

@@ -2,6 +2,27 @@ import XCTest
 
 final class EditorTests: XCTestCase {
     @MainActor
+    func testFindPhrase() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
+        app.launch()
+        let draft = app.textViews["draft"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        draft.typeText("He tried to ")
+        app.typeKey("i", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["skirt the issue"].waitForExistence(timeout: 3))
+        app.typeKey(.tab, modifierFlags: [])
+        XCTAssertTrue(app.staticTexts["Avoid discussing the main point."].waitForExistence(timeout: 2))
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssertTrue(app.buttons["duck the question"].waitForExistence(timeout: 2))
+        app.typeKey(.leftArrow, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertEqual(draft.value as? String, "He tried to skirt the issue")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(draft.value as? String, "He tried to ")
+    }
+
+    @MainActor
     func testCancelWordSetup() {
         let app = XCUIApplication()
         app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString

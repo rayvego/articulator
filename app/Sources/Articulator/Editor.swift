@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum Assistance: String {
-    case words, clarity, craft
+    case words, phrases, clarity, craft
 }
 
 @MainActor
@@ -126,6 +126,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     }
 
     @objc func words() { show(.words) }
+    @objc func phrases() { show(.phrases) }
     @objc func clarity() { show(.clarity) }
     @objc func craft() { show(.craft) }
 
@@ -133,7 +134,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         guard !text.hasMarkedText() else { return }
         if active != nil { resetHelper() }
         target = text.selectedRange()
-        guard command == .words || target.length > 0 else {
+        guard command == .words || command == .phrases || target.length > 0 else {
             dismiss()
             NSSound.beep()
             return
@@ -143,7 +144,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         if command == .clarity {
             do {
                 let passage = try Passage(text.string, range: target, forClarity: true)
-                guard let provider = try access.provider(forClarity: true) else { dismiss(); return }
+                guard let provider = try access.provider(for: command) else { dismiss(); return }
                 helper.rootView = Helper(command: .clarity, rewrite: .loading)
                 rewriteTask = Task { [weak self] in
                     do {
@@ -167,11 +168,12 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
                 showError("Couldn’t rewrite the selection", error)
                 return
             }
-        } else if command == .words {
+        } else if command == .words || command == .phrases {
             do {
                 let passage = try Passage(text.string, range: target)
-                guard let provider = try access.provider() else { dismiss(); return }
+                guard let provider = try access.provider(for: command) else { dismiss(); return }
                 let session = WordSession(passage: passage, provider: provider, preferences: library.preferences,
+                    phrases: command == .phrases,
                     focus: { [weak self] in
                         guard let self else { return }
                         self.window.makeFirstResponder(self.text)
@@ -180,10 +182,10 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
                 helper.rootView = Helper(session: session)
                 session.load()
             } catch WordError.insufficientContext {
-                helper.rootView = Helper(command: .words)
+                helper.rootView = Helper(command: command)
             } catch {
                 dismiss()
-                showError("Couldn’t find a word", error)
+                showError(command == .phrases ? "Couldn’t find a phrase" : "Couldn’t find a word", error)
                 return
             }
         } else {
@@ -393,7 +395,8 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         let writing = group("Writing")
         writing.addItem(withTitle: "Gemini Access…", action: #selector(configureWords), keyEquivalent: "").target = self
         for (name, action, key) in [
-            ("Find a word", #selector(words), "j"), ("Rewrite for clarity", #selector(clarity), "l"),
+            ("Find a word", #selector(words), "j"), ("Find an idiom or phrase", #selector(phrases), "i"),
+            ("Rewrite for clarity", #selector(clarity), "l"),
             ("Find patterns", #selector(craft), "k"), ("Toggle notes", #selector(toggleNotes), "1"),
             ("Toggle helper", #selector(toggleHelper), "2")
         ] {

@@ -12,3 +12,11 @@ if not words:
 bank = ", ".join(words)
 if not output.exists() or output.read_text() != bank:
     output.write_text(bank)
+
+phrases = source.with_name("idioms-and-phrases.md")
+contents = phrases.read_text() if phrases.exists() else ""
+headings = sorted(set(re.findall(r"^\*\*([^*\n]+)\*\* - ", contents, re.M)))
+output = output.with_name("Phrases.txt")
+bank = "\n".join(headings)
+if not output.exists() or output.read_text() != bank:
+    output.write_text(bank)
