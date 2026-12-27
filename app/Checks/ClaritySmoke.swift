@@ -4,7 +4,7 @@ import Foundation
 struct ClaritySmoke {
     @MainActor static func main() async {
         guard let key = ProcessInfo.processInfo.environment["GEMINI_API_KEY"],
-              let bank = try? String(contentsOfFile: ".build/Rayvel.txt", encoding: .utf8),
+              let bank = try? Vocabulary.words(Vocabulary.wordFile).read(),
               !bank.isEmpty else { exit(1) }
         let cases = [
             "So, like, what I basically wanted to say is that I think it might help if we, like, waited until Friday.",
@@ -18,7 +18,7 @@ struct ClaritySmoke {
         ]
         var failed = false
         for (model, vocabulary) in [(Gemini.Model.flash, bank), (.lite, bank), (.flash, "")] {
-            let provider = Gemini(key: key, bank: vocabulary, model: model)
+            let provider = Gemini(key: key, bank: .fixed(vocabulary), model: model)
             print(model.rawValue, vocabulary.isEmpty ? "control" : "Rayvel")
             for text in cases {
                 do {

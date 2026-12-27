@@ -210,16 +210,16 @@ final class EditorTests: XCTestCase {
         XCTAssertEqual(draft.value as? String, "A sense of ")
         let helper = app.toolbars.buttons["Helper"]
         helper.click()
-        XCTAssertTrue(app.staticTexts["Fixed examples"].waitForExistence(timeout: 2))
+        let instructions = app.staticTexts["Select the passage you want to revise."]
+        XCTAssertTrue(instructions.waitForExistence(timeout: 2))
+        XCTAssertFalse(app.staticTexts["Fixed examples"].exists)
+        XCTAssertFalse(app.menuItems["Find patterns"].exists)
         let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
         shot.lifetime = .keepAlways
         add(shot)
         helper.click()
-        XCTAssertTrue(app.staticTexts["Fixed examples"].waitForNonExistence(timeout: 2))
+        XCTAssertTrue(instructions.waitForNonExistence(timeout: 2))
         app.typeKey("a", modifierFlags: .command)
-        app.typeKey("k", modifierFlags: .command)
-        XCTAssertTrue(app.staticTexts["A then B then AB"].waitForExistence(timeout: 2))
-        app.typeKey(.escape, modifierFlags: [])
         let source = "She smiled in a way that showed she was a little embarrassed."
         app.typeText(source)
         app.typeKey("a", modifierFlags: .command)

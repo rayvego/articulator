@@ -9,7 +9,7 @@ struct WordSmoke {
 
     @MainActor static func check() async throws {
         guard let key = ProcessInfo.processInfo.environment["GEMINI_API_KEY"] else { exit(1) }
-        let provider = Gemini(key: key, bank: try String(contentsOfFile: ".build/Rayvel.txt", encoding: .utf8))
+        let provider = Gemini(key: key, bank: .words(Vocabulary.wordFile))
         let noise = "fjaskldj qopwueir"
         let passage = try Passage(noise, range: NSRange(location: noise.utf16.count, length: 0))
         do {

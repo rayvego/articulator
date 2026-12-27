@@ -187,7 +187,6 @@ struct Helper: View {
 
     private var examples: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if command == .craft { Text("Fixed examples").font(.subheadline.weight(.semibold)) }
             switch command {
             case .phrases:
                 Text("Idioms and phrases").font(.headline)
@@ -201,13 +200,6 @@ struct Helper: View {
                 Text("Place the cursor where a word belongs, or select a description to replace.").foregroundStyle(.secondary)
                 Text("⌘L   Rewrite for clarity")
                 Text("Select the passage you want to revise.").foregroundStyle(.secondary)
-                Text("Fixed examples").font(.subheadline.weight(.semibold))
-                Text("⌘K   Find patterns")
-            case .craft:
-                Text("A then B then AB").bold()
-                Text("Two qualities can combine into a comic third beat. Use it when the tone allows a joke.")
-                Text("Library example").foregroundStyle(.secondary)
-                Text("spontaneous and denuded and spontaneously denuded").italic()
             case .clarity:
                 Text("Select a passage to rewrite.")
             }

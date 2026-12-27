@@ -41,8 +41,56 @@ private func check(_ passed: Bool, _ message: String = "", line: Int = #line) {
     }
 }
 
+private func verifyVocabulary() throws {
+    let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let words = dir.appending(path: "words.md")
+    let phrases = dir.appending(path: "idioms-and-phrases.md")
+    let passage = try Passage("He tried to ", range: NSRange(location: 12, length: 0))
+    let word = Gemini(key: "", bank: .words(words))
+    let phrase = Gemini(key: "", bank: .phrases(phrases))
+    func prompt(_ provider: Gemini, _ request: WordRequest) throws -> String {
+        struct Payload: Decodable {
+            struct Content: Decodable {
+                struct Part: Decodable { let text: String }
+                let parts: [Part]
+            }
+            let contents: [Content]
+        }
+        let payload = try JSONDecoder().decode(Payload.self, from: provider.payload(request))
+        return payload.contents.flatMap(\.parts).map(\.text).joined()
+    }
+    let query = WordRequest.suggestions(WordQuery(passage: passage, kind: .any, reach: .precise,
+                                                  anchor: nil, exclude: [], phrases: true))
+    let initial = try prompt(word, .clarity(passage))
+    let idioms = try prompt(phrase, query)
+    check(!initial.contains("Optional word bank:") && !idioms.contains("Optional phrase bank:"), "Expected general vocabulary")
+    try "**Lavender** - private gloss\n- private example\n**two words** - skip".write(to: words, atomically: true, encoding: .utf8)
+    let first = try prompt(word, .clarity(passage))
+    check(first.contains("bank: lavender") && !first.contains("private gloss") && !first.contains("private example")
+          && !first.contains("two words"))
+    try "**juniper** - private".write(to: words, atomically: true, encoding: .utf8)
+    let second = try prompt(word, .suggestions(WordQuery(passage: passage, kind: .any, reach: .precise,
+                                                         anchor: "try", exclude: [])))
+    check(second.contains("bank: juniper") && !second.contains("lavender"))
+    for heading in ["hold the line", "change the subject"] {
+        try "**\(heading)** - hidden gloss".write(to: phrases, atomically: true, encoding: .utf8)
+        let result = try prompt(phrase, query)
+        check(result.contains(heading) && !result.contains("hidden gloss"))
+    }
+    let meaning = try prompt(phrase, .meaning(passage, "try"))
+    check(!meaning.contains("change the subject"))
+    try FileManager.default.removeItem(at: phrases)
+    let removed = try prompt(phrase, query)
+    check(removed == idioms, "Removed list still included")
+    print("Passed general vocabulary, live updates, removal, and exclusion of definitions and examples")
+}
+
 @MainActor
 func verify(_ editor: Editor) async {
+    do { try verifyVocabulary() }
+    catch { print("Vocabulary verification failed: \(error)"); exit(1) }
     let text = editor.text
     let window = editor.window
     func capture(_ name: String) {
@@ -60,7 +108,7 @@ func verify(_ editor: Editor) async {
     // Synthetic keystrokes share one run loop turn. Give each edit its own event.
     undo.groupsByEvent = false
     func key(_ characters: String, command: Bool = false) {
-        let codes: [String: UInt16] = ["i":34, "j":38, "k":40, "l":37, "1":18, "2":19, ".":47,
+        let codes: [String: UInt16] = ["i":34, "j":38, "l":37, "1":18, "2":19, ".":47,
                                       "\u{F701}":125, "\r":36, "\u{1b}":53]
         guard let code = codes[characters], let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
             modifierFlags: command ? .command : [], timestamp: 0,
@@ -157,7 +205,8 @@ func verify(_ editor: Editor) async {
     key("\u{1b}")
     text.selectAll(nil)
     let selection = text.selectedRange()
-    key("k", command: true)
+    key("2", command: true)
+    capture("helper")
     key("\u{1b}")
     check(width() == initial && text.selectedRange() == selection && text.string == prefix)
     let draft = "She, like, smiled in a way that showed she was a little embarrassed."

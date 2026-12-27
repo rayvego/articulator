@@ -4,7 +4,9 @@ Read this and the [implementation plan](articulator-plan.md) at the start of eac
 
 Articulator is a native Mac notes app. You can write, save, and reopen notes without a model or a network connection. Writing assistance runs only when you ask for it.
 
-**Version 1.0 (build 2).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. ⌘K shows fixed examples only. Live craft recommendations are deferred.
+**Version 1.0 (build 4).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. Craft is deferred. The helper lists only the three available writing commands.
+
+Ship no vocabulary lists. For each applicable request, use the corresponding local Markdown file in `~/Library/Application Support/Articulator/Lexicon/` if present. The author's files are symlinks to the Rayvel lexicon. Without a file, use Gemini’s general vocabulary. Never package private Markdown, definitions, or source examples.
 
 > "none of these trigger on their own"
 
@@ -41,13 +43,13 @@ Request a meaning for one suggestion to see a short definition followed by two n
 
 Use ↑ and ↓ to choose, Tab for a meaning, → for related suggestions, ← to return, and Return to accept. The part of speech starts at Any on each lookup. The app remembers the last style.
 
-The first implementation requests Gemini 3.5 Flash. Before the first lookup, explain what Google receives and request a key. Keep it in memory unless the writer chooses Keychain. Each lookup sends up to 1,200 characters before and 240 after the target, and any selected description (maximum 2,000 UTF-16 units). Suggestions include the single-word Rayvel bank. Related suggestions add the chosen word and previous choices. Meanings send the passage and chosen expression only. Never send the source definitions or examples.
+The first implementation requests Gemini 3.5 Flash. Before the first lookup, explain what Google receives and request a key. Keep it in memory unless the writer chooses Keychain. Each lookup sends up to 1,200 characters before and 240 after the target, and any selected description (maximum 2,000 UTF-16 units). Suggestions include the local word headings if present. Related suggestions add the chosen word and previous choices. Meanings send the passage and chosen expression only. Never send the source definitions or examples.
 
 ### Find an idiom or phrase
 
 ⌘I is a separate command. It offers up to eight idioms or phrases of two to twelve words. Use the same keyboard controls as ⌘J, including Tab for the meaning and two examples. The phrase style preference is independent. There is no part-of-speech filter.
 
-The first phrase request each session asks whether to include the 840 distinct headings from `idioms-and-phrases.md` alongside general vocabulary. Some headings contain complete sentences. General Only omits the bank. Both options send the selected description and nearby context to Google. The dedicated phrase bank is exclusive to ⌘I.
+If `idioms-and-phrases.md` exists, the first phrase request each session asks whether to include its headings alongside general vocabulary. Some headings contain complete sentences. General Only omits the bank. Both options send the selected description and nearby context to Google. The dedicated phrase bank is exclusive to ⌘I.
 
 ### Rewrite for clarity
 
@@ -55,7 +57,7 @@ Select a passage and press ⌘L. Review one version in the helper. Return or Rep
 
 First cut filler and false starts. Then bring the point forward or untangle clauses where needed. Finally consider whether a single Rayvel word can replace a longer description in the same register. Keep meaningful uses of “like” and genuine uncertainty. Leave clear text alone and decline edits that need missing information.
 
-The current implementation uses the Gemini Flash endpoint and the same 913 Rayvel headwords as ⌘J. It sends the selection (up to 2,000 UTF-16 units) and the same limited surrounding context. Source examples, definitions and historical drafts stay local. Show only a complete preview. Preserve leading and trailing whitespace.
+The current implementation uses the Gemini Flash endpoint and the same optional word list as ⌘J. It sends the selection (up to 2,000 UTF-16 units) and the same limited surrounding context. Source examples, definitions and historical drafts stay local. Show only a complete preview. Preserve leading and trailing whitespace.
 
 Keep facts, intent, uncertainty, and voice. "It might help" must never become "It will help." Leave clear writing alone. Keep craft recommendations separate from this command.
 

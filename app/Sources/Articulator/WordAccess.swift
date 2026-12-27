@@ -31,19 +31,14 @@ final class WordAccess {
         }
         if key == nil { try configure(command: command) }
         guard let key else { return nil }
-        let bank = command == .phrases ? Gemini.phrases : Gemini.vocabulary
-        if bank.isEmpty {
-            let alert = NSAlert()
-            alert.messageText = command == .phrases ? "Rayvel phrases are unavailable" : "Rayvel vocabulary is unavailable"
-            alert.informativeText = "Use general vocabulary for this request?"
-            alert.addButton(withTitle: "Continue")
-            alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return nil }
-        } else if command == .phrases {
+        if command == .phrases {
+            guard FileManager.default.fileExists(atPath: Vocabulary.phraseFile.path) else {
+                return Gemini(key: key, bank: .fixed(""))
+            }
             if includePhrases == nil {
                 let alert = NSAlert()
-                alert.messageText = "Include Rayvel phrases?"
-                alert.informativeText = "For phrase suggestions, Google receives your selection and nearby text. You can also include Rayvel’s phrase headings, some of which are full sentences. Definitions and examples stay local. This choice lasts until you quit."
+                alert.messageText = "Include your phrase list?"
+                alert.informativeText = "Google receives your selection and nearby text. If you include phrases, each request also sends the latest headings from idioms-and-phrases.md. Headings can contain full sentences. This choice lasts until you quit."
                 alert.addButton(withTitle: "Include Phrases")
                 alert.addButton(withTitle: "General Only")
                 alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
@@ -53,16 +48,16 @@ final class WordAccess {
                 default: return nil
                 }
             }
-            if includePhrases == false { return Gemini(key: key, bank: "") }
+            return Gemini(key: key, bank: includePhrases == true ? .phrases(Vocabulary.phraseFile) : .fixed(""))
         }
-        return Gemini(key: key, bank: bank)
+        return Gemini(key: key, bank: .words(Vocabulary.wordFile))
     }
 
     func configure(command: Assistance? = nil) throws {
         let alert = NSAlert()
         alert.messageText = "Use Gemini for writing assistance?"
         alert.informativeText = """
-        When you request words, phrases, meanings or a rewrite, Articulator sends Google your selection, up to 1,200 characters before it and 240 after it. Word suggestions and rewrites include Rayvel’s word list. Related searches include earlier choices.
+        Google receives your selection and up to 1,200 characters before it and 240 after it. Related searches include earlier choices. If you add words.md, word suggestions and rewrites include its word headings. Articulator asks before including your own phrases.
 
         Enter your Gemini API key. You can change or remove it in Writing → Gemini Access.
         """

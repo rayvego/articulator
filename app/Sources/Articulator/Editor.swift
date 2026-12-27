@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 enum Assistance: String {
-    case words, phrases, clarity, craft
+    case words, phrases, clarity
 }
 
 @MainActor
@@ -151,7 +151,6 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     @objc func words() { show(.words) }
     @objc func phrases() { show(.phrases) }
     @objc func clarity() { show(.clarity) }
-    @objc func craft() { show(.craft) }
 
     func show(_ command: Assistance) {
         guard !text.hasMarkedText() else { return }
@@ -192,7 +191,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
                 showError("Couldn’t rewrite the selection", error)
                 return
             }
-        } else if command == .words || command == .phrases {
+        } else {
             do {
                 let passage = try Passage(text.string, range: target)
                 guard let provider = try access.provider(for: command) else { dismiss(); return }
@@ -212,8 +211,6 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
                 showError(command == .phrases ? "Couldn’t find a phrase" : "Couldn’t find a word", error)
                 return
             }
-        } else {
-            helper.rootView = Helper(command: command)
         }
         active = command
         setCollapsed(false, for: inspector)
@@ -459,7 +456,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         for (name, action, key) in [
             ("Find a word", #selector(words), "j"), ("Find an idiom or phrase", #selector(phrases), "i"),
             ("Rewrite for clarity", #selector(clarity), "l"),
-            ("Find patterns", #selector(craft), "k"), ("Toggle notes", #selector(toggleNotes), "1"),
+            ("Toggle notes", #selector(toggleNotes), "1"),
             ("Toggle helper", #selector(toggleHelper), "2"), ("Toggle Focus Mode", #selector(toggleFocus), ".")
         ] {
             writing.addItem(withTitle: name, action: action, keyEquivalent: key).target = self

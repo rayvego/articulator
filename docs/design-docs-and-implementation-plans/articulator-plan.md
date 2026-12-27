@@ -2,7 +2,7 @@
 
 **Next step.** Use v1.0 for everyday writing. Development is paused until the writer wants to resume. Keep the installed copy in `~/Applications/Articulator.app` separate from development builds.
 
-**Current state.** The native editor stores notes and Trash in `~/Library/Application Support/Articulator/Notes.sqlite` and restores the last selected note. ⌘J and ⌘L use Gemini with the Rayvel word bank. ⌘I uses a separate optional phrase bank. Craft shows fixed examples.
+**Current state.** The native editor stores notes and Trash in `~/Library/Application Support/Articulator/Notes.sqlite` and restores the last selected note. ⌘J and ⌘L support an optional word list. ⌘I supports a separate phrase list. The craft demo and shortcut are removed.
 
 At every session start and after compaction, read [product decisions](articulator.md) and this plan. Check the current checkout before resuming. Update the next step and current state at each stopping point. Record new product decisions in the companion doc. Commit both with the work they describe.
 
@@ -15,6 +15,8 @@ Check a box only after recording how you verified it. For skipped work, record t
 - [x] Record the command priorities. Checked the product doc against the latest request. Words require explicit lexicon candidates, clarity can take a normal AI delay, and craft is for the second pass.
 
 ## Development workflow
+
+Build 4 ships the MIT license and GRDB notice without vocabulary files. The local reader matched all 913 words and 840 phrase headings from build 2. `make -C app capture` verified outgoing prompts before adding files, after editing them and after removal. Inspected the full helper and focused windows. No live private requests were sent.
 
 Build 2 adds the white and coral icon from `Articulator-icons/Porcelain.svg`. `make -C app verify` passed. Verified the installed signature and inspected the running app’s icon through `NSRunningApplication`.
 
@@ -160,7 +162,7 @@ Expanded meanings use a structured Gemini response. The app checks for a definit
 
 The writer brought contextual meanings into scope. `make -C app ui` uses an isolated provider. XCUITest exercised Tab, related choices, Back, insertion, selection replacement with a phrase, and undo. `make -C app capture` checked rapid filter changes, dismissal, note switching, a simulated offline error, writing after the error, rapid panel reversal and injected Reduce Motion. Inspected full windows with both panels open and closed. System Reduce Motion, VoiceOver, Keychain persistence across builds, and provider billing errors still need manual verification.
 
-`make -C app word-smoke` uses `GEMINI_API_KEY` for six live requests on synthetic text with the app’s Swift provider. The bundled bank contains 913 single words. Local notes are never used by this check.
+`make -C app word-smoke` uses `GEMINI_API_KEY` for six live requests on synthetic text with the app’s Swift provider. It includes local word headings if present. Local notes are never used by this check.
 
 `make -C app capture` verified that `asdfasdf` followed by a newline and a selected keyboard mash start no lookup. Short and uncommon inputs still pass the local check. The live smoke test confirmed Gemini declined a separate random string. The local patterns are conservative heuristics and model judgments can vary.
 

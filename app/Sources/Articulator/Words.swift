@@ -111,13 +111,41 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
     }
 }
 
+enum Vocabulary: Sendable {
+    case words(URL), phrases(URL), fixed(String)
+
+    static let directory = URL.applicationSupportDirectory.appending(path: "Articulator/Lexicon")
+    static let wordFile = directory.appending(path: "words.md")
+    static let phraseFile = directory.appending(path: "idioms-and-phrases.md")
+
+    func read() throws -> String {
+        let file: URL
+        let phrases: Bool
+        switch self {
+        case .fixed(let value): return value
+        case .words(let url): file = url; phrases = false
+        case .phrases(let url): file = url; phrases = true
+        }
+        let markdown: String
+        do { markdown = try String(contentsOf: file, encoding: .utf8) }
+        catch CocoaError.fileReadNoSuchFile { return "" }
+        catch { throw WordError.message("Couldn’t read \(file.lastPathComponent). Check the file and try again.") }
+        var entries = Set<String>()
+        for line in markdown.split(whereSeparator: \.isNewline) where line.hasPrefix("**") {
+            let rest = line.dropFirst(2)
+            guard let end = rest.range(of: "** - ") else { continue }
+            let heading = rest[..<end.lowerBound]
+            guard !heading.isEmpty, !heading.contains("*") else { continue }
+            if phrases { entries.insert(String(heading)) }
+            else if heading.allSatisfy(\.isLetter) { entries.insert(heading.lowercased()) }
+        }
+        return entries.sorted().joined(separator: phrases ? "\n" : ", ")
+    }
+}
+
 struct Gemini: WordProvider {
     let key: String
-    let bank: String
-    static let vocabulary = (try? Bundle.main.url(forResource: "Rayvel", withExtension: "txt")
-        .map { try String(contentsOf: $0, encoding: .utf8) }) ?? ""
-    static let phrases = (try? Bundle.main.url(forResource: "Phrases", withExtension: "txt")
-        .map { try String(contentsOf: $0, encoding: .utf8) }) ?? ""
+    let bank: Vocabulary
     enum Model: String { case flash = "gemini-3.5-flash", lite = "gemini-3.5-flash-lite" }
     var model: Model = .flash
 
@@ -133,7 +161,7 @@ struct Gemini: WordProvider {
         let candidates: [Candidate]?
     }
 
-    private func payload(_ request: WordRequest) throws -> Data {
+    func payload(_ request: WordRequest) throws -> Data {
         let task: String
         struct Input: Encodable {
             let passage: Passage
@@ -151,7 +179,7 @@ struct Gemini: WordProvider {
             Decide first, before considering the word bank: is there a specific problem? Use unchanged for already direct writing, including short conversational sentences. Joining sentences, changing punctuation, spelling out digits, or swapping a synonym alone never justifies an edit. If the main subject or action is missing and cannot be recovered, choose unclear, even if you could trim a filler word.
             1. Cut verbal filler, false starts and redundant setup. Keep meaningful hedges, comparisons, intentional repetition and the writer's voice.
             2. If the point is buried, lead with it. Untangle clauses or split long sentences. Keep the same audience, language, register, perspective, facts, names, numbers, timing, negation, conditions, uncertainty, intensity, quotations, code and paragraph breaks. Never invent or resolve missing facts.
-            3. Look for descriptions a single precise word could express. Consider the optional Rayvel word bank alongside ordinary words. Use a fitting word, inflected as needed, only when it improves clarity without losing a detail or changing the tone. No quota.
+            3. Look for descriptions a single precise word could express. Consider the optional word bank alongside ordinary words. Use a fitting word, inflected as needed, only when it improves clarity without losing a detail or changing the tone. No quota.
             Read the result back. Preserve digits exactly. Keep possible causes as well as consequences. Keep each unconditional request separate from conditional ones. Do not formalize contractions. For unchanged or unclear leave replacement empty. Otherwise use edited and supply only the revised text, without commentary, labels or added quotes.
             """
             config["maxOutputTokens"] = 4096
@@ -212,8 +240,10 @@ struct Gemini: WordProvider {
         switch request {
         case .meaning: break
         case .suggestions(let query) where query.phrases:
+            let bank = try bank.read()
             if !bank.isEmpty { prompt = "Optional phrase bank:\n\(bank)\n\nPassage:\n" }
         case .suggestions, .clarity:
+            let bank = try bank.read()
             if !bank.isEmpty { prompt = "Optional word bank: \(bank)\n" }
         }
         prompt += String(decoding: data, as: UTF8.self)

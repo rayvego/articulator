@@ -13,12 +13,12 @@ phrase-smoke:
 	.build/phrase-smoke
 
 clarity-smoke:
-	python3 lexicon.py
+	mkdir -p .build
 	xcrun swiftc -swift-version 6 Sources/Articulator/Words.swift Sources/Articulator/Rewrite.swift Checks/ClaritySmoke.swift -o .build/clarity-smoke
 	.build/clarity-smoke
 
 word-smoke:
-	python3 lexicon.py
+	mkdir -p .build
 	xcrun swiftc -swift-version 6 Sources/Articulator/Words.swift Checks/WordSmoke.swift -o .build/word-smoke
 	.build/word-smoke
 
@@ -42,7 +42,6 @@ toolchain:
 	xcodegen --version
 
 project:
-	python3 lexicon.py
 	xcodegen generate
 
 ui: project

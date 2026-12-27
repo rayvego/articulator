@@ -4,7 +4,7 @@ import Foundation
 struct PhraseSmoke {
     @MainActor static func main() async {
         guard let key = ProcessInfo.processInfo.environment["GEMINI_API_KEY"] else { exit(1) }
-        let provider = Gemini(key: key, bank: "beat around the bush\nbreak the ice\nskirt the issue")
+        let provider = Gemini(key: key, bank: .fixed("beat around the bush\nbreak the ice\nskirt the issue"))
         do {
             let prefix = "He tried to "
             let selection = "avoid the real question"
