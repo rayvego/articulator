@@ -5,7 +5,7 @@ ifneq ($(wildcard /Applications/Xcode.app/Contents/Developer),)
 export DEVELOPER_DIR ?= /Applications/Xcode.app/Contents/Developer
 endif
 
-.PHONY: run verify capture ui toolchain release project
+.PHONY: run verify capture ui toolchain release project benchmark
 run: release
 	open $(bundle)
 
@@ -14,6 +14,9 @@ verify: release
 
 capture: release
 	$(binary) --verify --capture
+
+benchmark: release
+	python3 benchmark.py $(binary)
 
 toolchain:
 	xcodebuild -version

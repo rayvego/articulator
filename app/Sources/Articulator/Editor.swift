@@ -15,7 +15,15 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     private let helper = NSHostingController(rootView: Helper())
     private let split = NSSplitViewController()
-    private lazy var notes = NSSplitViewItem(sidebarWithViewController: NSHostingController(rootView: Notes()))
+    let library: Library
+    private var pending: Task<Void, Never>?
+    private var revision = 0
+    private var dirty = false
+    private lazy var notes = NSSplitViewItem(sidebarWithViewController: NSHostingController(rootView:
+        Notes(library: library, open: { [weak self] in self?.open($0) },
+              create: { [weak self] in self?.create(in: $0) },
+              move: { [weak self] in self?.move($0, to: $1) },
+              newFolder: { [weak self] in self?.newFolder() })))
     private lazy var inspector = NSSplitViewItem(inspectorWithViewController: helper)
     private var active: Assistance?
     private var target = NSRange()
@@ -23,12 +31,11 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     private var index = 0
     private var filter = WordKind.any
 
-    override init() {
+    init(library: Library) throws {
+        self.library = library
         super.init()
         window.delegate = self
         window.isReleasedWhenClosed = false
-        window.title = "Scratch note"
-        window.subtitle = "Unsaved"
         window.toolbarStyle = .unified
         window.titlebarSeparatorStyle = .none
         window.appearance = NSAppearance(named: .darkAqua)
@@ -47,7 +54,8 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         text.textContainer?.lineFragmentPadding = 0
         text.textContainerInset = NSSize(width: 20, height: 16)
         text.setAccessibilityIdentifier("draft")
-        text.font = NSFont(name: "Helvetica", size: 21)
+        text.font = NSFont(name: library.preferences.string(forKey: "font") ?? "Helvetica", size: 21)
+            ?? NSFont.systemFont(ofSize: 21)
         text.textColor = NSColor(srgbRed: 200/255, green: 200/255, blue: 200/255, alpha: 1)
         text.insertionPointColor = pink
         text.selectedTextAttributes = [.backgroundColor: pink.withAlphaComponent(0.25)]
@@ -75,11 +83,13 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         window.center()
         installMenu()
         window.initialFirstResponder = text
+        display(try library.open(library.selected))
     }
 
     func setFont(_ name: String) {
         guard let font = NSFont(name: name, size: 21) else { return }
         text.font = font
+        library.preferences.set(name, forKey: "font")
         window.toolbar?.items.first { $0.itemIdentifier == Self.format }?.toolTip = "Font: \(name)"
         window.makeFirstResponder(text)
     }
@@ -167,6 +177,13 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     func textDidChange(_ notification: Notification) {
         if active != nil { dismiss() }
+        dirty = true
+        revision += 1
+        pending?.cancel()
+        pending = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+            self?.autosave()
+        }
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
@@ -189,14 +206,118 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         return true
     }
 
-    func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard !text.string.isEmpty else { return true }
+    private func autosave() {
+        guard dirty, !text.hasMarkedText() else { return }
+        let draft = Draft(id: library.selected, body: text.string)
+        let version = revision
+        library.database.asyncWrite({ try draft.write($0) }) { [weak self] _, result in
+            Task { @MainActor in
+                guard let self, version == self.revision else { return }
+                switch result {
+                case .success: self.saved(draft)
+                case .failure: self.window.subtitle = "Not saved. Press ⌘S to retry."
+                }
+            }
+        }
+    }
+
+    private func saved(_ draft: Draft) {
+        dirty = false
+        library.saved(draft)
+        window.title = library.current.title
+        window.subtitle = ""
+    }
+
+    @discardableResult
+    func flush() -> Bool {
+        if text.hasMarkedText() { text.unmarkText() }
+        guard dirty else { return true }
+        pending?.cancel()
+        revision += 1
+        let draft = Draft(id: library.selected, body: text.string)
+        do {
+            // A synchronous write on the same queue waits for any older snapshot.
+            try library.database.write { try draft.write($0) }
+            saved(draft)
+            return true
+        } catch {
+            window.subtitle = "Not saved. Press ⌘S to retry."
+            showError("Couldn’t save this note", error)
+            return false
+        }
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool { flush() }
+
+    private func showError(_ message: String, _ error: Error) {
         let alert = NSAlert()
-        alert.messageText = "Discard this scratch note?"
-        alert.informativeText = "This prototype does not save notes."
-        alert.addButton(withTitle: "Keep writing")
-        alert.addButton(withTitle: "Discard")
-        return alert.runModal() == .alertSecondButtonReturn
+        alert.messageText = message
+        alert.informativeText = error.localizedDescription
+        alert.runModal()
+    }
+
+    private func display(_ body: String) {
+        if active != nil { dismiss() }
+        text.string = body
+        text.undoManager?.removeAllActions()
+        text.setSelectedRange(NSRange(location: 0, length: 0))
+        text.scrollToBeginningOfDocument(nil)
+        window.title = library.current.title
+        window.subtitle = ""
+        window.makeFirstResponder(text)
+        // A sidebar click finishes assigning focus after the selection binding returns.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.window.makeFirstResponder(self.text)
+        }
+    }
+
+    func open(_ id: Int64) {
+        guard id != library.selected, flush() else { return }
+        do { display(try library.open(id)) }
+        catch { showError("Couldn’t open the note", error) }
+    }
+
+    @objc func newNote() { create(in: library.current.folder) }
+    @objc private func saveNote() { flush() }
+
+    private func create(in folder: String?) {
+        guard flush() else { return }
+        do {
+            try library.create(in: folder)
+            display("")
+        } catch { showError("Couldn’t create a note", error) }
+    }
+
+    private func move(_ id: Int64, to folder: String?) {
+        guard flush() else { return }
+        do { try library.move(id, to: folder) }
+        catch { showError("Couldn’t move the note", error) }
+    }
+
+    @objc private func newFolder() {
+        let alert = NSAlert()
+        alert.messageText = "New Folder"
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 250, height: 24))
+        field.placeholderString = "Folder name"
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        alert.addButton(withTitle: "Create")
+        alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+        while alert.runModal() == .alertFirstButtonReturn {
+            let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty, !(library.folders + ["Notes"]).contains(where: {
+                $0.localizedCaseInsensitiveCompare(name) == .orderedSame
+            }) else {
+                alert.informativeText = "Enter a unique folder name."
+                continue
+            }
+            do {
+                try library.addFolder(name)
+                setCollapsed(false, for: notes)
+            } catch { showError("Couldn’t create the folder", error) }
+            return
+        }
     }
 
     private func installMenu() {
@@ -207,6 +328,10 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
             return submenu
         }
         group("Articulator").addItem(withTitle: "Quit Articulator", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let file = group("File")
+        file.addItem(withTitle: "New Note", action: #selector(newNote), keyEquivalent: "n").target = self
+        file.addItem(withTitle: "New Folder", action: #selector(newFolder), keyEquivalent: "N").target = self
+        file.addItem(withTitle: "Save", action: #selector(saveNote), keyEquivalent: "s").target = self
         let edit = group("Edit")
         for (name, action, key) in [
             ("Undo", Selector(("undo:")), "z"), ("Redo", Selector(("redo:")), "Z"),
@@ -229,12 +354,13 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
 }
 
 extension Editor: NSToolbarDelegate {
-    private static let library = NSToolbarItem.Identifier("Notes")
+    private static let sidebar = NSToolbarItem.Identifier("Notes")
+    private static let compose = NSToolbarItem.Identifier("New Note")
     private static let format = NSToolbarItem.Identifier("Font")
     private static let assistance = NSToolbarItem.Identifier("Helper")
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [Self.library, .sidebarTrackingSeparator, .flexibleSpace, Self.format,
+        [Self.sidebar, .sidebarTrackingSeparator, .flexibleSpace, Self.compose, Self.format,
          .inspectorTrackingSeparator, Self.assistance]
     }
 
@@ -247,12 +373,18 @@ extension Editor: NSToolbarDelegate {
         let item: NSToolbarItem
         let symbol: String
         switch id {
-        case Self.library, Self.assistance:
+        case Self.compose:
             item = NSToolbarItem(itemIdentifier: id)
-            symbol = id == Self.library ? "sidebar.left" : "sidebar.right"
+            symbol = "square.and.pencil"
+            item.target = self
+            item.action = #selector(newNote)
+            item.toolTip = "New note (⌘N)"
+        case Self.sidebar, Self.assistance:
+            item = NSToolbarItem(itemIdentifier: id)
+            symbol = id == Self.sidebar ? "sidebar.left" : "sidebar.right"
             item.target = self
             item.action = #selector(togglePanel(_:))
-            item.toolTip = id == Self.library ? "Toggle notes (⌘1)" : "Toggle helper (⌘2)"
+            item.toolTip = id == Self.sidebar ? "Toggle notes (⌘1)" : "Toggle helper (⌘2)"
         case Self.format:
             let picker = NSMenuToolbarItem(itemIdentifier: id)
             picker.showsIndicator = false
@@ -282,7 +414,7 @@ extension Editor: NSToolbarDelegate {
 
     func activatePanel(_ sender: NSToolbarItem, event: NSEvent.EventType?, reduceMotion: Bool) {
         let animate = !reduceMotion && (event == .leftMouseUp || event == .leftMouseDown)
-        if sender.itemIdentifier == Self.library {
+        if sender.itemIdentifier == Self.sidebar {
             setCollapsed(!notes.isCollapsed, for: notes, animated: animate)
         } else {
             toggleInspector(animated: animate)
@@ -291,7 +423,10 @@ extension Editor: NSToolbarDelegate {
 }
 
 extension Editor: NSMenuDelegate {
-    @objc private func selectFont(_ sender: NSMenuItem) { setFont(sender.title) }
+    @objc private func selectFont(_ sender: NSMenuItem) {
+        setFont(sender.title)
+        if let menu = sender.menu { menuNeedsUpdate(menu) }
+    }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         for entry in menu.items {

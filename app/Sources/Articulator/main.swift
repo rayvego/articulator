@@ -2,18 +2,40 @@ import AppKit
 
 @MainActor
 final class App: NSObject, NSApplicationDelegate {
-    let editor = Editor()
+    private var currentEditor: Editor?
     let verifying = CommandLine.arguments.contains("--verify")
+    let measuring = CommandLine.arguments.contains("--benchmark")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if measuring && ProcessInfo.processInfo.environment["ARTICULATOR_TEST_LIBRARY"].flatMap(UUID.init(uuidString:)) == nil {
+            print("Benchmark requires an isolated test library.")
+            exit(1)
+        }
+        let editor: Editor
+        do {
+            editor = try Editor(library: Library.launch())
+            currentEditor = editor
+        } catch {
+            if verifying || measuring { print(error); exit(1) }
+            let alert = NSAlert(error: error)
+            alert.messageText = "Couldn’t open your notes"
+            alert.runModal()
+            NSApp.terminate(nil)
+            return
+        }
         editor.window.makeKeyAndOrderFront(nil)
-        if verifying {
+        if measuring {
+            Task { @MainActor in
+                do { try await benchmark(editor) } catch { print(error); exit(1) }
+                NSApp.terminate(nil)
+            }
+        } else if verifying {
             Task { @MainActor in
                 if CommandLine.arguments.contains("--capture") {
                     NSApp.activate(ignoringOtherApps: true)
                     try? await Task.sleep(for: .milliseconds(300))
                 }
-                await verify(self.editor)
+                await verify(editor)
                 NSApp.terminate(nil)
             }
         } else {
@@ -24,8 +46,8 @@ final class App: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if verifying || !editor.window.isVisible { return .terminateNow }
-        return editor.windowShouldClose(editor.window) ? .terminateNow : .terminateCancel
+        guard !verifying, let editor = currentEditor else { return .terminateNow }
+        return editor.flush() ? .terminateNow : .terminateCancel
     }
 }
 

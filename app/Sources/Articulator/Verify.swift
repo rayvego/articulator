@@ -1,4 +1,5 @@
 import AppKit
+import GRDB
 
 private func check(_ passed: Bool, _ message: String = "", line: Int = #line) {
     if !passed {
@@ -128,4 +129,50 @@ func verify(_ editor: Editor) async {
     _ = width()
     check(text.selectedRange() == middle && abs(text.visibleRect.minY - position) < 1, "Scrolled selection moved")
     print("Passed long note scroll and selection retention")
+    do { try await verifyLibrary(editor) }
+    catch { print("Library verification failed: \(error)"); exit(1) }
+}
+
+@MainActor
+private func verifyLibrary(_ editor: Editor) async throws {
+    let library = editor.library
+    let text = editor.text
+    let first = library.selected
+    let body = "\n  \nA note 🐦\nLast line"
+    func replace(_ value: String) {
+        text.undoManager?.beginUndoGrouping()
+        text.selectAll(nil)
+        text.insertText(value, replacementRange: text.selectedRange())
+        text.undoManager?.endUndoGrouping()
+    }
+    replace(body)
+    editor.newNote()
+    let other = library.selected
+    check(other != first && text.string.isEmpty && text.undoManager?.canUndo == false)
+    try library.addFolder("Research")
+    try library.move(first, to: "Research")
+    replace("Background save")
+    try await Task.sleep(for: .milliseconds(600))
+    let saved = try await library.database.read { db in
+        try String.fetchOne(db, sql: "SELECT body FROM note WHERE id = ?", arguments: [other])
+    }
+    check(saved == "Background save", "Autosave")
+    try await library.database.write { db in
+        try db.execute(sql: """
+            CREATE TEMP TRIGGER rejectWrite BEFORE UPDATE ON note
+            BEGIN SELECT RAISE(ABORT, 'simulated save failure'); END
+            """)
+    }
+    replace("Recoverable text")
+    try await Task.sleep(for: .milliseconds(600))
+    check(editor.window.subtitle.contains("Not saved") && text.string == "Recoverable text", "Save failure recovery")
+    try await library.database.write { try $0.execute(sql: "DROP TRIGGER rejectWrite") }
+    check(editor.flush() && editor.window.subtitle.isEmpty)
+    editor.open(first)
+    check(text.string == body && editor.window.title == "A note 🐦")
+    let reopened = try Library(database: DatabaseQueue(path: library.database.path), preferences: library.preferences)
+    check(reopened.current.id == first && reopened.current.folder == "Research" && reopened.folders == ["Research"])
+    let recovered = try reopened.open(other)
+    check(recovered == "Recoverable text")
+    print("Passed autosave, undo isolation, folder move, failed write, retry and reopen")
 }

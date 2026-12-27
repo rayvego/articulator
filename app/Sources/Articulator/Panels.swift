@@ -14,12 +14,46 @@ enum WordKind: String, CaseIterable {
 }
 
 struct Notes: View {
+    @ObservedObject var library: Library
+    let open: (Int64) -> Void
+    let create: (String?) -> Void
+    let move: (Int64, String?) -> Void
+    let newFolder: () -> Void
+
     var body: some View {
-        List(selection: .constant("scratch")) {
-            Section("Notes") {
-                Label("Scratch note", systemImage: "note.text").tag("scratch")
+        VStack(spacing: 0) {
+            List(selection: Binding<Int64?>(get: { library.selected }, set: { if let id = $0 { open(id) } })) {
+                section(nil)
+                ForEach(library.folders, id: \.self) { folder in section(folder) }
+            }.listStyle(.sidebar).tint(Color(pink))
+            HStack {
+                Button("New Folder", systemImage: "folder.badge.plus", action: newFolder)
+                    .buttonStyle(.borderless)
+                Spacer()
+            }.padding(16)
+        }
+    }
+
+    private func section(_ folder: String?) -> some View {
+        Section {
+            ForEach(library.notes.filter { $0.folder == folder }) { note in
+                Label(note.title, systemImage: "note.text")
+                    .lineLimit(1).help(note.title).tag(note.id)
+                    .contextMenu {
+                        if note.folder != nil { Button("Move to Notes") { move(note.id, nil) } }
+                        ForEach(library.folders.filter { $0 != note.folder }, id: \.self) { name in
+                            Button("Move to \(name)") { move(note.id, name) }
+                        }
+                    }
             }
-        }.listStyle(.sidebar).tint(Color(pink))
+        } header: {
+            HStack {
+                Text(folder ?? "Notes").lineLimit(1)
+                Spacer()
+                Button("New note in \(folder ?? "Notes")", systemImage: "plus") { create(folder) }
+                    .labelStyle(.iconOnly).buttonStyle(.borderless).padding(.trailing, 8)
+            }
+        }
     }
 }
 
