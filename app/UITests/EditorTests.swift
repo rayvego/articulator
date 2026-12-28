@@ -2,6 +2,36 @@ import XCTest
 
 final class EditorTests: XCTestCase {
     @MainActor
+    func testTypingUndoAndLineDelete() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
+        app.launch()
+        let draft = app.textViews["draft"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        draft.typeText("one two")
+        // A pause separates two bursts of typing, even on the same line.
+        Thread.sleep(forTimeInterval: 1.3)
+        draft.typeText(" three four")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(draft.value as? String, "one two")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(draft.value as? String, "")
+        app.typeKey("z", modifierFlags: [.command, .shift])
+        XCTAssertEqual(draft.value as? String, "one two")
+        app.typeKey("z", modifierFlags: [.command, .shift])
+        XCTAssertEqual(draft.value as? String, "one two three four")
+        app.typeKey(.return, modifierFlags: [])
+        draft.typeText("last line")
+        app.typeKey(.delete, modifierFlags: .command)
+        XCTAssertEqual(draft.value as? String, "one two three four\n")
+        XCTAssertFalse(app.buttons["toggle-trash"].exists)
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(draft.value as? String, "one two three four\nlast line")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(draft.value as? String, "one two three four")
+    }
+
+    @MainActor
     func testTrash() {
         let app = XCUIApplication()
         app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
@@ -9,7 +39,8 @@ final class EditorTests: XCTestCase {
         let draft = app.textViews["draft"]
         XCTAssertTrue(draft.waitForExistence(timeout: 5))
         draft.typeText("Keep this")
-        app.typeKey(.delete, modifierFlags: .command)
+        app.menuBars.menuBarItems["File"].click()
+        app.menuItems["Move Note to Trash"].click()
         XCTAssertEqual(draft.value as? String, "")
         app.typeKey("q", modifierFlags: .command)
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))

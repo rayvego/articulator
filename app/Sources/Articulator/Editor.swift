@@ -17,6 +17,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     private let split = NSSplitViewController()
     let library: Library
     private var pending: Task<Void, Never>?
+    private var lastEdit: ContinuousClock.Instant?
     private var revision = 0
     private var dirty = false
     private lazy var notes = NSSplitViewItem(sidebarWithViewController: NSHostingController(rootView:
@@ -250,7 +251,18 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         if !animated { helper.rootView = Helper() }
     }
 
+    func textView(_ textView: NSTextView, shouldChangeTextIn affectedCharRange: NSRange,
+                  replacementString: String?) -> Bool {
+        // Let AppKit group continuous typing, but end a run after a pause or at Return.
+        if !textView.hasMarkedText(), let lastEdit,
+           lastEdit.duration(to: .now) >= .seconds(1) || replacementString == "\n" {
+            textView.breakUndoCoalescing()
+        }
+        return true
+    }
+
     func textDidChange(_ notification: Notification) {
+        lastEdit = .now
         if active != nil { dismiss() }
         dirty = true
         revision += 1
@@ -331,6 +343,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     private func display(_ body: String) {
         if active != nil { dismiss() }
+        lastEdit = nil
         text.string = body
         text.undoManager?.removeAllActions()
         text.setSelectedRange(NSRange(location: 0, length: 0))
@@ -449,7 +462,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         file.addItem(withTitle: "New Note", action: #selector(newNote), keyEquivalent: "n").target = self
         file.addItem(withTitle: "New Folder", action: #selector(newFolder), keyEquivalent: "N").target = self
         file.addItem(withTitle: "Save", action: #selector(saveNote), keyEquivalent: "s").target = self
-        file.addItem(withTitle: "Move Note to Trash", action: #selector(trashCurrent), keyEquivalent: "\u{8}").target = self
+        file.addItem(withTitle: "Move Note to Trash", action: #selector(trashCurrent), keyEquivalent: "").target = self
         let edit = group("Edit")
         for (name, action, key) in [
             ("Undo", Selector(("undo:")), "z"), ("Redo", Selector(("redo:")), "Z"),
