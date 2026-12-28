@@ -40,3 +40,5 @@ make -C app run
 ## License and credits
 
 Articulator’s code is available under the [MIT License](LICENSE). [GRDB.swift](https://github.com/groue/GRDB.swift) handles SQLite storage. The icon takes inspiration from Apple’s App Store icon. See [credits and third-party notices](app/Notices.txt).
+
+[Manrope](app/Fonts/Manrope-OFL.txt) and [Inter](app/Fonts/Inter-OFL.txt) are bundled under the SIL Open Font License 1.1.

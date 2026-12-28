@@ -3,6 +3,9 @@ Articulator
 The icon takes inspiration from Apple’s App Store icon. Articulator is an
 independent project. Apple does not sponsor or endorse it.
 
+Inter and Manrope are distributed under the SIL Open Font License 1.1.
+See Fonts/Inter-OFL.txt and Fonts/Manrope-OFL.txt for copyright and terms.
+
 GRDB.swift 7.12.1
 https://github.com/groue/GRDB.swift
 

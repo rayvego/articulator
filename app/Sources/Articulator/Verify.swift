@@ -276,12 +276,20 @@ func verify(_ editor: Editor) async {
     check(width() < expanded)
     text.setSelectedRange(NSRange(location: 1, length: 0))
     check(width() == expanded && text.string == prefix, "Stale word choices")
-    guard let picker = window.toolbar?.items.compactMap({ $0 as? NSMenuToolbarItem }).first,
-          let entry = picker.menu.item(withTitle: "Georgia") else { exit(1) }
-    picker.menu.performActionForItem(at: picker.menu.index(of: entry))
-    picker.menu.update()
-    check(entry.state == .on, "Font checkmark")
-    check(text.font?.familyName == "Georgia" && text.string == prefix, "Font change")
+    guard let picker = window.toolbar?.items.compactMap({ $0 as? NSMenuToolbarItem }).first else { exit(1) }
+    for family in ["Manrope", "Inter", "Georgia"] {
+        guard let entry = picker.menu.item(withTitle: family), entry.isEnabled else {
+            print("Unavailable font: \(family)")
+            exit(1)
+        }
+        picker.menu.performActionForItem(at: picker.menu.index(of: entry))
+        picker.menu.update()
+        check(entry.state == .on, "\(family) checkmark")
+        check(text.font?.familyName == family && text.string == prefix, "\(family) font change")
+        check(editor.library.preferences.string(forKey: "font") == family, "\(family) preference")
+        capture(family)
+    }
+    print("Passed Manrope, Inter and Georgia menu selection")
     guard let button = window.toolbar?.items.first(where: { $0.label == "Helper" }) else { exit(1) }
     let fullWidth = width()
     editor.activatePanel(button, event: .leftMouseUp, reduceMotion: true)

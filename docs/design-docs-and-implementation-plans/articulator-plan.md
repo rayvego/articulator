@@ -42,7 +42,7 @@ For each change, run the affected checks and inspect the result. Review the diff
 
 The in-process check used AppKit menu equivalents, synthetic arrow, Return, and Escape events, and the text view's undo manager. It verified insertion, replacement, undo, craft dismissal without changes, focus and selection on resize, sidebar toggles, stale choice dismissal, and changing to Georgia. The initial verifier crashed on an undo assertion and an invalid grouping attempt. It now reports failed checks with a nonzero exit and groups synthetic edits separately. This does not verify system keyboard routing or real event grouping.
 
-The prototype offers installed fonts. This Mac listed Helvetica, Georgia, Kalam, and JetBrains Mono. Inter and Manrope remain disabled when unavailable. No fonts ship in the prototype.
+Build 6 bundles the upright variable fonts Inter and Manrope from Google Fonts with their SIL Open Font License 1.1 files. AppKit registers the `Fonts` resource folder through `ATSApplicationFontsPath`. On a Mac without either font installed, `make -C app capture` selected both in the toolbar and checked the family, menu checkmark, saved preference and unchanged text. Inspected both fonts and the full window with panels shown and hidden. VoiceOver and system Reduce Motion remain untested.
 
 - [ ] Create the Swift macOS app in `app/`. Embed an AppKit text view in SwiftUI. Apply the agreed colors and try the font choices. Check font availability and redistribution rights.
 - [ ] Show a note with both sidebars. Try each sidebar collapsed and both hidden. Confirm that resizing and helper updates preserve focus, cursor position, selection, and scroll position.
