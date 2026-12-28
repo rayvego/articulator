@@ -14,6 +14,7 @@ struct Notes: View {
     let discard: (Int64) -> Void
     let restore: (Int64) -> Void
     let erase: (NoteSummary) -> Void
+    let emptyTrash: () -> Void
     let deleteFolder: (String) -> Void
     let newFolder: () -> Void
 
@@ -36,6 +37,11 @@ struct Notes: View {
                             .accessibilityValue(showingTrash ? "Expanded" : "Collapsed")
                             .onDisappear { showingTrash = false }
                         if showingTrash {
+                            Button("Delete All…", role: .destructive, action: emptyTrash)
+                                .buttonStyle(.borderless)
+                                .frame(maxWidth: .infinity, minHeight: 28, alignment: .trailing)
+                                .padding(.horizontal, 6)
+                                .help("Permanently delete all notes in Trash")
                             ForEach(library.trash) { note in
                                 HStack {
                                     Text(note.title).lineLimit(1).help(note.title)

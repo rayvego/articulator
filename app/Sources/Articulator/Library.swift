@@ -167,6 +167,13 @@ final class Library: ObservableObject {
         trash.removeAll { $0.id == id }
     }
 
+    func emptyTrash() throws {
+        try database.write { db in
+            try db.execute(sql: "DELETE FROM note WHERE trashed = 1")
+        }
+        trash.removeAll()
+    }
+
     func deleteFolder(_ name: String) throws {
         try database.write { db in
             try db.execute(sql: "UPDATE note SET folder = NULL WHERE folder = ?", arguments: [name])

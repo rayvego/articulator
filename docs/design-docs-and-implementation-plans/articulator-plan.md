@@ -16,6 +16,8 @@ Check a box only after recording how you verified it. For skipped work, record t
 
 ## Development workflow
 
+Build 8 adds Delete All… inside Trash. Both Trash UI tests passed on isolated libraries. Cancel preserved both notes. Confirming removed both and kept the active draft through relaunch. Inspected the expanded and collapsed states, and ran `make -C app capture`. VoiceOver and keyboard-only confirmation remain untested.
+
 Build 7 reserves ⌘Backspace for editing. The native test reproduced single-step undo of continuous typing and accidental note deletion. All eight UI tests passed after the change, including undo and redo across a pause, line deletion and its undo, and moving a note to Trash via File. `make -C app capture` passed. The one-second threshold is a local choice; Apple Notes timing was not measured.
 
 Build 5 restores standard macOS hide commands. `make -C app verify` reproduced the missing Hide Others command, then checked the native action and target and routed ⌥⌘H to a test receiver. The test leaves other applications visible.

@@ -4,7 +4,7 @@ Read this and the [implementation plan](articulator-plan.md) at the start of eac
 
 Articulator is a native Mac notes app. You can write, save, and reopen notes without a model or a network connection. Writing assistance runs only when you ask for it.
 
-**Version 1.0 (build 7).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. Craft is deferred. The helper lists only the three available writing commands.
+**Version 1.0 (build 8).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. Craft is deferred. The helper lists only the three available writing commands.
 
 Ship no vocabulary lists. For each applicable request, use the corresponding local Markdown file in `~/Library/Application Support/Articulator/Lexicon/` if present. The author's files are symlinks to the Rayvel lexicon. Without a file, use Gemini’s general vocabulary. Never package private Markdown, definitions, or source examples.
 
@@ -82,6 +82,8 @@ Open the last selected note at launch. Start with a blank note on first use. Use
 Use File → Move Note to Trash, or right-click a note and choose Move to Trash. Deleting the last note opens a blank note. Trash appears in the sidebar when it contains notes and never empties automatically. Restore opens the note in its original folder, or in Notes if the folder is gone. Permanent deletion requires confirmation.
 
 ⌘Backspace deletes to the beginning of the line. Keep AppKit’s native undo and redo for typing. Start a new group on Return or after a pause of at least one second. Switching notes clears undo history.
+
+Expand Trash and click Delete All… to permanently remove all trashed notes. The confirmation shows how many notes will be removed.
 
 Right-click a folder and choose Delete Folder to remove it after confirmation. Its active notes move to Notes. Trashed notes stay in Trash.
 

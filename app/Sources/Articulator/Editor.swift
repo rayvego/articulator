@@ -27,6 +27,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
               discard: { [weak self] in self?.discard($0) },
               restore: { [weak self] in self?.restore($0) },
               erase: { [weak self] in self?.erase($0) },
+              emptyTrash: { [weak self] in self?.emptyTrash() },
               deleteFolder: { [weak self] in self?.deleteFolder($0) },
               newFolder: { [weak self] in self?.newFolder() })))
     private lazy var inspector = NSSplitViewItem(inspectorWithViewController: helper)
@@ -394,6 +395,15 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         guard confirm("Permanently delete “\(note.title)”?", detail: "This note can’t be recovered.", action: "Delete Permanently") else { return }
         do { try library.erase(note.id) }
         catch { showError("Couldn’t delete the note", error) }
+    }
+
+    private func emptyTrash() {
+        let count = library.trash.count
+        let subject = count == 1 ? "the note" : "all \(count) notes"
+        guard count > 0, confirm("Permanently delete \(subject) in Trash?",
+                                 detail: "This action can’t be undone.", action: "Delete All") else { return }
+        do { try library.emptyTrash() }
+        catch { showError("Couldn’t empty Trash", error) }
     }
 
     private func deleteFolder(_ folder: String) {

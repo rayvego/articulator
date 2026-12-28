@@ -32,6 +32,43 @@ final class EditorTests: XCTestCase {
     }
 
     @MainActor
+    func testEmptyTrash() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
+        app.launch()
+        let draft = app.textViews["draft"]
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        for title in ["First", "Second"] {
+            draft.typeText(title)
+            app.menuBars.menuBarItems["File"].click()
+            app.menuItems["Move Note to Trash"].click()
+        }
+        draft.typeText("Keep me")
+        let trash = app.buttons["toggle-trash"]
+        let empty = app.buttons["Delete All…"]
+        XCTAssertFalse(empty.exists)
+        trash.click()
+        let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        shot.lifetime = .keepAlways
+        add(shot)
+        empty.click()
+        XCTAssertTrue(app.staticTexts["Permanently delete all 2 notes in Trash?"].exists)
+        app.buttons["Cancel"].click()
+        XCTAssertTrue(app.buttons["Restore First"].exists)
+        XCTAssertTrue(app.buttons["Restore Second"].exists)
+        empty.click()
+        app.buttons["Delete All"].click()
+        XCTAssertTrue(trash.waitForNonExistence(timeout: 2))
+        XCTAssertEqual(draft.value as? String, "Keep me")
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
+        app.launch()
+        XCTAssertTrue(draft.waitForExistence(timeout: 5))
+        XCTAssertFalse(trash.exists)
+        XCTAssertEqual(draft.value as? String, "Keep me")
+    }
+
+    @MainActor
     func testTrash() {
         let app = XCUIApplication()
         app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
