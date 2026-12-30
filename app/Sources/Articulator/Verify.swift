@@ -155,6 +155,29 @@ func verify(_ editor: Editor) async {
         return text.enclosingScrollView?.frame.width ?? 0
     }
     let initial = width()
+    if CommandLine.arguments.contains("--divider-only") {
+        text.string = "First thought.\n---\nAnother thought.\n---"
+        let end = text.string.utf16.count
+        text.setSelectedRange(NSRange(location: end, length: 0))
+        check(text.selectedRange() == NSRange(location: end - 3, length: 3))
+        key(".", command: true)
+        try? await Task.sleep(for: .milliseconds(250))
+        capture("rule-final")
+        key(".", command: true)
+        key("2", command: true)
+        let menu = NSApp.mainMenu!.item(withTitle: "View")!.submenu!
+        menu.performActionForItem(at: menu.indexOfItem(withTitle: "White Mode"))
+        try? await Task.sleep(for: .milliseconds(250))
+        capture("rule-final-white")
+        text.setSelectedRange(NSRange(location: 16, length: 0))
+        check(text.selectedRange() == NSRange(location: 15, length: 4))
+        try? await Task.sleep(for: .milliseconds(100))
+        capture("rule-middle")
+        text.setSelectedRange(NSRange(location: 0, length: 5))
+        try? await Task.sleep(for: .milliseconds(100))
+        capture("rule-cleared")
+        return
+    }
     check(window.toolbar?.visibleItems?.contains { $0.label == "Font" && $0.image != nil } == true)
     capture("notes")
     if CommandLine.arguments.contains("--capture") {
@@ -197,6 +220,23 @@ func verify(_ editor: Editor) async {
         check(text.selectedRange().location == end + 1 && text.string.hasSuffix(" a"))
         check((caretLayer()?.animation(forKey: "caretGlide") != nil) == !reduce, "Typing caret motion")
         undo.undo()
+        text.string = "One\nTwo\nA much longer line"
+        text.setSelectedRange(NSRange(location: 1, length: 0))
+        try? await Task.sleep(for: .milliseconds(140))
+        func checkGlide(_ symbol: String, code: UInt16, diagonal: Bool) {
+            let before = caretLayer()!.position
+            text.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero,
+                modifierFlags: [.function, .numericPad], timestamp: 0, windowNumber: window.windowNumber,
+                context: nil, characters: symbol, charactersIgnoringModifiers: symbol,
+                isARepeat: false, keyCode: code)!)
+            let after = caretLayer()!.position
+            check(before.y != after.y && (!diagonal || before.x != after.x))
+            check((caretLayer()?.animation(forKey: "caretGlide") != nil) == !reduce, "Vertical glide")
+        }
+        checkGlide("\u{F701}", code: 125, diagonal: false)
+        text.setSelectedRange(NSRange(location: text.string.utf16.count, length: 0))
+        try? await Task.sleep(for: .milliseconds(140))
+        checkGlide("\u{F700}", code: 126, diagonal: true)
         print("Passed caret movement, typing and rapid reversal")
     }
     for sample in ["asdfasdf\n", "qwerty", "!!!!!!", "klsjdfgh", "zzzzzz", "asdf jkl"] {
@@ -425,7 +465,11 @@ func verify(_ editor: Editor) async {
         check(text.string == "Above\n", "Divider deletion left a blank line")
     }
     text.string = "First thought.\n---\nA _second_ thought.\nInline---hyphens.\n---"
-    text.setSelectedRange(NSRange(location: text.string.utf16.count, length: 0))
+    let lastDivider = NSRange(location: text.string.utf16.count - 3, length: 3)
+    for position in lastDivider.location...NSMaxRange(lastDivider) {
+        text.setSelectedRange(NSRange(location: position, length: 0))
+        check(text.selectedRange() == lastDivider, "Caret inside final divider at \(position)")
+    }
     try? await Task.sleep(for: .milliseconds(350))
     func checkDividers() {
         window.displayIfNeeded()

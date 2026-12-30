@@ -16,6 +16,10 @@ Check a box only after recording how you verified it. For skipped work, record t
 
 ## Development workflow
 
+Use focused checks by default. Reserve full test runs for changes that need broad coverage.
+
+Build 15: restored vertical and diagonal glides and checked their animations. `--verify --capture --divider-only` captured one continuous selection rectangle on the last divider in both appearances, a middle divider and the return to normal text selection. Checked the pixels across the former seam. `testDivider` passed clicking, arrow navigation, Backspace, undo and relaunch. System Reduce Motion and VoiceOver remain untested.
+
 Build 14: reproduced the caret advancing past a newline after each hyphen. Applying italic attributes after character processing fixed it. AppKit also substituted an em dash after the caret moved. Filtering checking results was unreliable, so disable smart dashes in the editor. Three consecutive native divider tests passed, including pausing after two hyphens, selection by Left, Up and Backspace, deletion and relaunch. Inspected full-width selection and the focused window. System Reduce Motion, VoiceOver and IME composition remain untested.
 
 Build 13: `make -C app capture` checked two full-width dividers and inline hyphens. Inspected the complete white window with panels open and dark window with both closed. The native divider test passed typing, deletion and relaunch on retry. The first run saw an unexpected trailing character after relaunch. The italic test passed. System Reduce Motion and VoiceOver remain untested.

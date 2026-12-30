@@ -74,17 +74,63 @@ final class DraftTextView: NSTextView {
         return true
     }
 
+    private func divider(at index: Int) -> NSRange? {
+        let source = string as NSString
+        guard index <= source.length else { return nil }
+        var start = 0, end = 0, contentEnd = 0
+        source.getParagraphStart(&start, end: &end, contentsEnd: &contentEnd,
+                                 for: NSRange(location: index, length: 0))
+        guard contentEnd - start == 3,
+              source.substring(with: NSRange(location: start, length: 3)) == "---" else { return nil }
+        return NSRange(location: start, length: end - start)
+    }
+
+    private var selectedDivider: NSRange?
+
+    func updateDividerSelection() {
+        let cursor = selectedRange()
+        if cursor.length == 0, !hasMarkedText(), let range = divider(at: cursor.location) {
+            caret?.removeAnimation(forKey: "caretGlide")
+            setSelectedRange(range)
+            return
+        }
+        let selected = (3...5).contains(cursor.length) && divider(at: cursor.location) == cursor ? cursor : nil
+        if selected != selectedDivider {
+            selectedDivider = selected
+            selectedTextAttributes = [.backgroundColor: selected == nil ? pink.withAlphaComponent(0.25) : NSColor.clear]
+            needsDisplay = true
+        }
+    }
+
+    override func drawBackground(in rect: NSRect) {
+        super.drawBackground(in: rect)
+        // Paint one selection across the same container as the rule, independent of glyph width.
+        guard let selectedDivider, selectedDivider == selectedRange(),
+              let layout = textLayoutManager, let content = layout.textContentManager,
+              let location = content.location(content.documentRange.location, offsetBy: selectedDivider.location),
+              let fragment = layout.textLayoutFragment(for: location) as? DividerFragment,
+              let container = textContainer, let line = fragment.textLineFragments.first else { return }
+        let selection = NSRect(x: textContainerOrigin.x,
+                               y: textContainerOrigin.y + fragment.layoutFragmentFrame.minY,
+                               width: container.size.width, height: line.typographicBounds.height)
+        pink.withAlphaComponent(0.25).setFill()
+        selection.intersection(rect).fill()
+    }
+
     func handleDivider(_ command: Selector) -> Bool {
         let cursor = selectedRange()
-        let source = string as NSString
-        guard cursor.length == 0, cursor.location >= 4,
-              command == #selector(moveLeft(_:)) || command == #selector(moveBackward(_:))
-                || command == #selector(moveUp(_:)) || command == #selector(deleteBackward(_:)) else { return false }
-        let range = NSRange(location: cursor.location - 4, length: 4)
-        guard source.substring(with: range) == "---\n",
-              range.location == 0 || source.character(at: range.location - 1) == 10 else { return false }
-        setSelectedRange(range)
-        scrollRangeToVisible(range)
+        let backward = command == #selector(moveLeft(_:)) || command == #selector(moveBackward(_:))
+            || command == #selector(moveUp(_:))
+        if cursor.length == 0 {
+            guard command == #selector(deleteBackward(_:)), cursor.location > 0,
+                  let previous = divider(at: cursor.location - 1),
+                  NSMaxRange(previous) == cursor.location else { return false }
+            setSelectedRange(previous)
+        } else {
+            guard backward, cursor.location > 0, divider(at: cursor.location) == cursor else { return false }
+            setSelectedRange(NSRange(location: cursor.location - 1, length: 0))
+        }
+        scrollRangeToVisible(selectedRange())
         return true
     }
 
@@ -104,13 +150,13 @@ final class DraftTextView: NSTextView {
         let viewport = visibleRect
         edit()
         guard selectedRange().length == 0, !hasMarkedText(), let target = caret,
-              viewport == visibleRect, target === layer, target.position.y == start.y else {
+              viewport == visibleRect, target === layer else {
             layer.removeAnimation(forKey: "caretGlide")
             return
         }
         guard start != target.position else { return }
         let glide = CABasicAnimation(keyPath: "position")
-        glide.fromValue = CGPoint(x: visibleStart.x, y: start.y)
+        glide.fromValue = visibleStart
         glide.toValue = target.position
         glide.duration = 0.1
         glide.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
@@ -402,6 +448,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
+        text.updateDividerSelection()
         if active != nil && text.selectedRange() != target { dismiss() }
     }
 

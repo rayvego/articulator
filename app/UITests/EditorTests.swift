@@ -57,6 +57,14 @@ final class EditorTests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
         app.launch()
         XCTAssertEqual(draft.value as? String, "Above\n---\nBelow")
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.delete, modifierFlags: [])
+        XCTAssertEqual(draft.value as? String, "Above\nBelow")
+        app.typeKey("z", modifierFlags: .command)
+        let middle = draft.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+        middle.withOffset(CGVector(dx: 0, dy: 54)).click()
+        app.typeKey(.delete, modifierFlags: [])
+        XCTAssertEqual(draft.value as? String, "Above\nBelow")
     }
 
     @MainActor
