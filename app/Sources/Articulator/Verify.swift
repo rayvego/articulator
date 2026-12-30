@@ -372,6 +372,7 @@ func verify(_ editor: Editor) async {
     key("1", command: true)
     key("2", command: true)
     text.setSelectedRange(NSRange(location: NSMaxRange(rich) + 1, length: 0))
+    check(editor.flush())
     try? await Task.sleep(for: .milliseconds(300))
     capture("italic-white")
     check(editor.window.title == "The one I’d call rich. A quiet life. snake_case_here")
@@ -381,9 +382,27 @@ func verify(_ editor: Editor) async {
     let second = (text.string as NSString).range(of: "second")
     check(text.textStorage?.attribute(.font, at: second.location, effectiveRange: nil) as? NSFont == slant)
     print("Passed italic rendering, titles, toggle and undo")
+    text.string = "First thought.\n---\nA _second_ thought.\nInline---hyphens.\n---"
+    text.setSelectedRange(NSRange(location: text.string.utf16.count, length: 0))
+    try? await Task.sleep(for: .milliseconds(350))
+    func checkDividers() {
+        window.displayIfNeeded()
+        guard let layout = text.textLayoutManager, let container = text.textContainer else { exit(1) }
+        var wideFragments = 0
+        layout.enumerateTextLayoutFragments(from: nil, options: [.ensuresLayout]) { fragment in
+            if fragment.renderingSurfaceBounds.width >= container.size.width { wideFragments += 1 }
+            return true
+        }
+        check(wideFragments == 2, "Expected two full-width dividers, got \(wideFragments)")
+    }
+    checkDividers()
+    capture("divider-white")
     key("2", command: true)
     key("1", command: true)
     toggleWhite()
+    try? await Task.sleep(for: .milliseconds(300))
+    checkDividers()
+    capture("divider-dark")
     guard let button = window.toolbar?.items.first(where: { $0.label == "Helper" }) else { exit(1) }
     let fullWidth = width()
     editor.activatePanel(button, event: .leftMouseUp, reduceMotion: true)

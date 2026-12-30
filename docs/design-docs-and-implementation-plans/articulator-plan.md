@@ -16,6 +16,8 @@ Check a box only after recording how you verified it. For skipped work, record t
 
 ## Development workflow
 
+Build 13: `make -C app capture` checked two full-width dividers and inline hyphens. Inspected the complete white window with panels open and dark window with both closed. The native divider test passed typing, deletion and relaunch on retry. The first run saw an unexpected trailing character after relaunch. The italic test passed. System Reduce Motion and VoiceOver remain untested.
+
 Build 12: `make -C app capture` and `verify` checked italic rendering, titles, undo and multi-paragraph edits. Inspected Manrope in dark and white windows with panels closed and open. `testItalic` and `testTypingUndoAndLineDelete` passed, including ⌘⇧I, undo, redo and reopening after ⌘Q. The initial forced test termination missed the pending save. Hidden underscores remain character positions and can appear in copied text. VoiceOver, IME composition and system Reduce Motion remain untested.
 
 Build 11: `make -C app capture` checked the White Mode menu state, saved preference, rapid toggles, selection and focus. Inspected both appearances with panels open and closed. `testWhiteModePreservesUndoAndDraft` exercised menu clicks, undo, redo, relaunch and typing. The test runner could not read the app’s preference suite directly. Keyboard-only menu navigation was inconclusive. VoiceOver and system Reduce Motion remain untested.

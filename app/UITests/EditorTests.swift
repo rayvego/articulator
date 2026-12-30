@@ -32,6 +32,27 @@ final class EditorTests: XCTestCase {
     }
 
     @MainActor
+    func testDivider() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
+        app.launch()
+        let draft = app.textViews["draft"]
+        draft.typeText("Above\n")
+        for _ in 0..<3 { app.typeKey("-", modifierFlags: []) }
+        XCTAssertEqual(draft.value as? String, "Above\n---")
+        app.typeKey(.delete, modifierFlags: [])
+        XCTAssertEqual(draft.value as? String, "Above\n--")
+        app.typeKey("-", modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        app.typeText("Below")
+        XCTAssertEqual(draft.value as? String, "Above\n---\nBelow")
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
+        app.launch()
+        XCTAssertEqual(draft.value as? String, "Above\n---\nBelow")
+    }
+
+    @MainActor
     func testItalic() {
         let app = XCUIApplication()
         app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString

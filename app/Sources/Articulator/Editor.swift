@@ -5,13 +5,60 @@ enum Assistance: String {
     case words, phrases, clarity
 }
 
+private final class DividerFragment: NSTextLayoutFragment {
+    private var ruleSize: CGSize {
+        CGSize(width: textLayoutManager?.textContainer?.size.width ?? layoutFragmentFrame.width,
+               height: layoutFragmentFrame.height)
+    }
+
+    override var renderingSurfaceBounds: CGRect {
+        super.renderingSurfaceBounds.union(CGRect(origin: .zero, size: ruleSize))
+    }
+
+    override func draw(at point: CGPoint, in context: CGContext) {
+        let size = ruleSize
+        context.saveGState()
+        context.setFillColor(NSColor.labelColor.withAlphaComponent(0.24).cgColor)
+        context.fill(CGRect(x: point.x, y: (point.y + size.height / 2).rounded(), width: size.width, height: 1))
+        context.restoreGState()
+    }
+}
+
+extension DraftTextView: @preconcurrency NSTextLayoutManagerDelegate {
+    func textLayoutManager(_ textLayoutManager: NSTextLayoutManager,
+                           textLayoutFragmentFor location: any NSTextLocation,
+                           in textElement: NSTextElement) -> NSTextLayoutFragment {
+        if let paragraph = textElement as? NSTextParagraph,
+           paragraph.attributedString.length <= 5,
+           paragraph.attributedString.string.trimmingCharacters(in: .newlines) == "---" {
+            return DividerFragment(textElement: textElement, range: nil)
+        }
+        return NSTextLayoutFragment(textElement: textElement, range: nil)
+    }
+}
+
 final class DraftTextView: NSTextView {
     private var caret: CALayer? {
         subviews.first { $0 is NSTextInsertionIndicator }?.layer
     }
 
     override func keyDown(with event: NSEvent) {
+        // Preserve smart dashes in prose while allowing a standalone --- line.
+        let protectHyphens = event.characters == "-" && isAutomaticDashSubstitutionEnabled
+            && isDividerPrefix
+        if protectHyphens { isAutomaticDashSubstitutionEnabled = false }
+        defer { if protectHyphens { isAutomaticDashSubstitutionEnabled = true } }
         moveCaret { super.keyDown(with: event) }
+    }
+
+    private var isDividerPrefix: Bool {
+        let source = string as NSString
+        let cursor = selectedRange()
+        guard cursor.length == 0 else { return false }
+        let line = source.paragraphRange(for: cursor)
+        let length = cursor.location - line.location
+        return length <= 2 && source.substring(with: NSRange(location: line.location, length: length))
+            .allSatisfy { $0 == "-" }
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -99,6 +146,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         text.isRichText = false
+        text.textLayoutManager?.delegate = text
         text.allowsUndo = true
         text.drawsBackground = false
         text.isVerticallyResizable = true
