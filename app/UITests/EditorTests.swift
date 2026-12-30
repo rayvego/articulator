@@ -32,6 +32,29 @@ final class EditorTests: XCTestCase {
     }
 
     @MainActor
+    func testItalic() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
+        app.launch()
+        let draft = app.textViews["draft"]
+        draft.typeText("rich")
+        app.typeKey("a", modifierFlags: .command)
+        app.typeKey("i", modifierFlags: [.command, .shift])
+        XCTAssertEqual(draft.value as? String, "_rich_")
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(draft.value as? String, "rich")
+        app.typeKey("z", modifierFlags: [.command, .shift])
+        XCTAssertEqual(draft.value as? String, "_rich_")
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 5))
+        app.launch()
+        XCTAssertEqual(draft.value as? String, "_rich_")
+        app.typeKey("a", modifierFlags: .command)
+        app.typeKey("i", modifierFlags: [.command, .shift])
+        XCTAssertEqual(draft.value as? String, "rich")
+    }
+
+    @MainActor
     func testTypingUndoAndLineDelete() {
         let app = XCUIApplication()
         app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString

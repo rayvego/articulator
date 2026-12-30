@@ -47,6 +47,12 @@ final class DraftTextView: NSTextView {
 @MainActor
 final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     let text = DraftTextView(usingTextLayoutManager: true)
+    private var draftFont = NSFont.systemFont(ofSize: 21)
+    private let ink = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
+            ? NSColor(srgbRed: 20/255, green: 20/255, blue: 20/255, alpha: 1)
+            : NSColor(srgbRed: 200/255, green: 200/255, blue: 200/255, alpha: 1)
+    }
     let window = NSWindow(
         contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
         styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -101,13 +107,11 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         text.textContainer?.lineFragmentPadding = 0
         text.textContainerInset = NSSize(width: 32, height: 16)
         text.setAccessibilityIdentifier("draft")
-        text.font = NSFont(name: library.preferences.string(forKey: "font") ?? "Helvetica", size: 21)
+        draftFont = NSFont(name: library.preferences.string(forKey: "font") ?? "Helvetica", size: 21)
             ?? NSFont.systemFont(ofSize: 21)
-        text.textColor = NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
-                ? NSColor(srgbRed: 20/255, green: 20/255, blue: 20/255, alpha: 1)
-                : NSColor(srgbRed: 200/255, green: 200/255, blue: 200/255, alpha: 1)
-        }
+        text.font = draftFont
+        text.textColor = ink
+        text.textStorage?.delegate = self
         text.insertionPointColor = pink
         text.selectedTextAttributes = [.backgroundColor: pink.withAlphaComponent(0.25)]
         text.delegate = self
@@ -140,7 +144,11 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     func setFont(_ name: String) {
         guard let font = NSFont(name: name, size: 21) else { return }
+        draftFont = font
         text.font = font
+        if let storage = text.textStorage {
+            style(storage, in: NSRange(location: 0, length: storage.length))
+        }
         library.preferences.set(name, forKey: "font")
         window.toolbar?.items.first { $0.itemIdentifier == Self.format }?.toolTip = "Font: \(name)"
         window.makeFirstResponder(text)
@@ -535,6 +543,8 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         ] {
             edit.addItem(withTitle: name, action: action, keyEquivalent: key)
         }
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Italic", action: #selector(toggleItalic), keyEquivalent: "I").target = self
         let whiteMode = group("View").addItem(withTitle: "White Mode", action: #selector(toggleWhiteMode(_:)), keyEquivalent: "")
         whiteMode.target = self
         whiteMode.state = library.preferences.bool(forKey: "whiteMode") ? .on : .off
@@ -550,6 +560,84 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         }
         group("Window").addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         NSApp.mainMenu = menu
+    }
+}
+
+extension Editor: @preconcurrency NSTextStorageDelegate {
+    // Keep the caret at full line height when it lands on a delimiter.
+    private var markerFont: NSFont {
+        var thin = CGAffineTransform(scaleX: 0.005, y: 1)
+        return CTFontCreateCopyWithAttributes(draftFont, 0, &thin, nil)
+    }
+
+    // Keep the source plain text. Only reformat paragraphs touched by the edit.
+    func textStorage(_ storage: NSTextStorage, willProcessEditing editedMask: NSTextStorageEditActions,
+                     range editedRange: NSRange, changeInLength delta: Int) {
+        guard editedMask.contains(.editedCharacters) else { return }
+        style(storage, in: (storage.string as NSString).paragraphRange(for: editedRange))
+    }
+
+    private func style(_ storage: NSTextStorage, in range: NSRange) {
+        guard range.length > 0 else { return }
+        let source = (storage.string as NSString).substring(with: range)
+        let matches = inlineItalics.matches(in: source, range: NSRange(location: 0, length: range.length))
+        storage.beginEditing()
+        defer { storage.endEditing() }
+        storage.addAttributes([.font: draftFont, .foregroundColor: ink], range: range)
+        guard !matches.isEmpty else { return }
+        let marker = markerFont
+        let manager = NSFontManager.shared
+        var italic = manager.convert(draftFont, toHaveTrait: .italicFontMask)
+        if !manager.traits(of: italic).contains(.italicFontMask) {
+            var shear = CGAffineTransform(a: 1, b: 0, c: 0.22, d: 1, tx: 0, ty: 0)
+            italic = CTFontCreateCopyWithAttributes(draftFont, 0, &shear, nil)
+        }
+        for match in matches {
+            var phrase = match.range(at: 1)
+            phrase.location += range.location
+            storage.addAttribute(.font, value: italic, range: phrase)
+            for index in [phrase.location - 1, NSMaxRange(phrase)] {
+                storage.addAttributes([.font: marker, .foregroundColor: NSColor.clear],
+                                      range: NSRange(location: index, length: 1))
+            }
+        }
+    }
+
+    @objc private func toggleItalic() {
+        guard window.firstResponder === text, !text.hasMarkedText() else { return }
+        let source = text.string as NSString
+        let selection = text.selectedRange()
+        let paragraph = source.paragraphRange(for: selection)
+        let range: NSRange
+        let replacement: String
+        let result: NSRange
+        if let match = inlineItalics.matches(in: text.string, range: paragraph).first(where: {
+            $0.range == selection || NSLocationInRange(selection.location, $0.range)
+                && NSMaxRange(selection) <= NSMaxRange($0.range)
+        }) {
+            range = match.range
+            replacement = source.substring(with: match.range(at: 1))
+            result = NSRange(location: range.location, length: match.range(at: 1).length)
+        } else {
+            let phrase = source.substring(with: selection).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !phrase.isEmpty, !phrase.contains("_"), !phrase.contains(where: \.isNewline) else {
+                NSSound.beep()
+                return
+            }
+            range = source.range(of: phrase, options: .literal, range: selection)
+            replacement = "_\(phrase)_"
+            let preview = source.replacingCharacters(in: range, with: replacement)
+            let wrapped = NSRange(location: range.location, length: range.length + 2)
+            guard inlineItalics.firstMatch(in: preview, options: .withTransparentBounds, range: wrapped)?.range == wrapped else {
+                NSSound.beep()
+                return
+            }
+            result = NSRange(location: range.location + 1, length: range.length)
+        }
+        text.breakUndoCoalescing()
+        text.insertText(replacement, replacementRange: range)
+        text.setSelectedRange(result)
+        text.breakUndoCoalescing()
     }
 }
 
@@ -631,7 +719,7 @@ extension Editor: NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         for entry in menu.items {
-            entry.state = entry.title == text.font?.familyName ? .on : .off
+            entry.state = entry.title == draftFont.familyName ? .on : .off
         }
     }
 }

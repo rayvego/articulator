@@ -4,7 +4,7 @@ Read this and the [implementation plan](articulator-plan.md) at the start of eac
 
 Articulator is a native Mac notes app. You can write, save, and reopen notes without a model or a network connection. Writing assistance runs only when you ask for it.
 
-**Version 1.1 (build 11).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. Craft is deferred. The helper lists only the three available writing commands.
+**Version 1.1 (build 12).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. Craft is deferred. The helper lists only the three available writing commands.
 
 Ship no vocabulary lists. For each applicable request, use the corresponding local Markdown file in `~/Library/Application Support/Articulator/Lexicon/` if present. The author's files are symlinks to the Rayvel lexicon. Without a file, use Gemini’s general vocabulary. Never package private Markdown, definitions, or source examples.
 
@@ -90,6 +90,8 @@ Right-click a folder and choose Delete Folder to remove it after confirmation. I
 The editor owns unsaved text. After a typing pause, send a snapshot to the serial SQLite writer. Before switching notes or quitting, finish saving the latest text. If the write fails, keep the draft open, show an error, and allow retry with ⌘S. Never let undo from one note change another. Use one font preference across notes.
 
 ### Window and typography
+
+Type `_rich_` to display *rich*, or select a word or single-line phrase and choose Edit → Italic (⌘⇧I). Repeat to remove the emphasis. ⌘I still finds phrases. The note keeps the underscores as plain text. Hide paired markers in the editor and titles. Leave underscores inside identifiers alone.
 
 While waiting for suggestions, meanings or rewrites, sweep a highlight across the loading label every two seconds. Remove the label when results arrive. The native insertion caret glides for 100 ms during typing and navigation. Text and selection update immediately. Reduce Motion disables both effects.
 

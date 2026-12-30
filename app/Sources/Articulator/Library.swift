@@ -2,6 +2,14 @@ import Combine
 import Foundation
 import GRDB
 
+let inlineItalics = try! NSRegularExpression(
+    pattern: #"(?<![\p{L}\p{N}_])_([^\s_](?:[^\r\n_]*[^\s_])?)_(?![\p{L}\p{N}_])"#)
+
+private func displayTitle(_ title: String) -> String {
+    inlineItalics.stringByReplacingMatches(in: title, range: NSRange(location: 0, length: title.utf16.count),
+                                         withTemplate: "$1")
+}
+
 struct NoteSummary: Identifiable, FetchableRecord, Decodable, Sendable {
     let id: Int64
     var title: String
@@ -14,7 +22,7 @@ struct Draft: Sendable {
     var title: String {
         let start = body.drop(while: \.isWhitespace)
         guard !start.isEmpty else { return "New Note" }
-        return String(start.prefix(80).prefix { !$0.isNewline }).trimmingCharacters(in: .whitespaces)
+        return displayTitle(String(start.prefix(80).prefix { !$0.isNewline }).trimmingCharacters(in: .whitespaces))
     }
 
     func write(_ db: Database) throws {
@@ -80,8 +88,11 @@ final class Library: ObservableObject {
              try Int64.fetchOne(db, sql: "SELECT selected FROM session"))
         }
         guard let last, list.contains(where: { $0.id == last }) else { throw CocoaError(.fileReadCorruptFile) }
-        notes = list
-        trash = removed
+        func summary(_ note: NoteSummary) -> NoteSummary {
+            NoteSummary(id: note.id, title: displayTitle(note.title), folder: note.folder)
+        }
+        notes = list.map(summary)
+        trash = removed.map(summary)
         folders = names
         selected = last
     }
