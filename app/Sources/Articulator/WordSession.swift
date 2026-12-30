@@ -155,6 +155,10 @@ final class WordSession: ObservableObject {
 }
 
 struct WordPanel: View {
+    @Environment(\.colorScheme) private var colorScheme
+    private var selectedColor: Color {
+        colorScheme == .light ? Color(red: 0.72, green: 0.1, blue: 0.24) : Color(pink)
+    }
     @ObservedObject var session: WordSession
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -216,7 +220,7 @@ struct WordPanel: View {
                 Button { session.insert(word) } label: {
                     Text(word).font(.body.weight(selected ? .semibold : .regular))
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                        .foregroundStyle(selected ? Color(pink) : Color.primary)
+                        .foregroundStyle(selected ? selectedColor : Color.primary)
                         .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading).contentShape(Rectangle())
                 }.accessibilityAddTraits(selected ? .isSelected : [])
                 Button { session.meaning(index) } label: {

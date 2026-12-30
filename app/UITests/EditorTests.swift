@@ -11,6 +11,27 @@ final class EditorTests: XCTestCase {
     }
 
     @MainActor
+    func testWhiteModePreservesUndoAndDraft() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
+        app.launch()
+        let draft = app.textViews["draft"]
+        draft.typeText("First line")
+        app.menuBars.menuBarItems["View"].click()
+        app.menuItems["White Mode"].click()
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertEqual(draft.value as? String, "")
+        app.typeKey("z", modifierFlags: [.command, .shift])
+        app.terminate()
+        app.launch()
+        XCTAssertEqual(draft.value as? String, "First line")
+        app.menuBars.menuBarItems["View"].click()
+        app.menuItems["White Mode"].click()
+        app.typeText("!")
+        XCTAssertEqual(draft.value as? String, "!First line")
+    }
+
+    @MainActor
     func testTypingUndoAndLineDelete() {
         let app = XCUIApplication()
         app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString

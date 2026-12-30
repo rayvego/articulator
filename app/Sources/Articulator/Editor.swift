@@ -86,8 +86,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         window.isReleasedWhenClosed = false
         window.toolbarStyle = .unified
         window.titlebarSeparatorStyle = .none
-        window.appearance = NSAppearance(named: .darkAqua)
-        window.backgroundColor = NSColor(srgbRed: 20/255, green: 20/255, blue: 20/255, alpha: 1)
+        applyAppearance(white: library.preferences.bool(forKey: "whiteMode"))
         window.minSize = NSSize(width: 820, height: 460)
         let scroll = NSScrollView()
         scroll.drawsBackground = false
@@ -104,7 +103,11 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         text.setAccessibilityIdentifier("draft")
         text.font = NSFont(name: library.preferences.string(forKey: "font") ?? "Helvetica", size: 21)
             ?? NSFont.systemFont(ofSize: 21)
-        text.textColor = NSColor(srgbRed: 200/255, green: 200/255, blue: 200/255, alpha: 1)
+        text.textColor = NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
+                ? NSColor(srgbRed: 20/255, green: 20/255, blue: 20/255, alpha: 1)
+                : NSColor(srgbRed: 200/255, green: 200/255, blue: 200/255, alpha: 1)
+        }
         text.insertionPointColor = pink
         text.selectedTextAttributes = [.backgroundColor: pink.withAlphaComponent(0.25)]
         text.delegate = self
@@ -492,6 +495,18 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         }
     }
 
+    private func applyAppearance(white: Bool) {
+        NSApp.appearance = NSAppearance(named: white ? .aqua : .darkAqua)
+        window.backgroundColor = white ? .white : NSColor(srgbRed: 20/255, green: 20/255, blue: 20/255, alpha: 1)
+    }
+
+    @objc private func toggleWhiteMode(_ sender: NSMenuItem) {
+        let white = sender.state == .off
+        library.preferences.set(white, forKey: "whiteMode")
+        sender.state = white ? .on : .off
+        applyAppearance(white: white)
+    }
+
     private func installMenu() {
         let menu = NSMenu()
         func group(_ title: String) -> NSMenu {
@@ -520,6 +535,9 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         ] {
             edit.addItem(withTitle: name, action: action, keyEquivalent: key)
         }
+        let whiteMode = group("View").addItem(withTitle: "White Mode", action: #selector(toggleWhiteMode(_:)), keyEquivalent: "")
+        whiteMode.target = self
+        whiteMode.state = library.preferences.bool(forKey: "whiteMode") ? .on : .off
         let writing = group("Writing")
         writing.addItem(withTitle: "Gemini Access…", action: #selector(configureWords), keyEquivalent: "").target = self
         for (name, action, key) in [

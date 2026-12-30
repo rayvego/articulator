@@ -4,7 +4,7 @@ Read this and the [implementation plan](articulator-plan.md) at the start of eac
 
 Articulator is a native Mac notes app. You can write, save, and reopen notes without a model or a network connection. Writing assistance runs only when you ask for it.
 
-**Version 1.1 (build 10).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. Craft is deferred. The helper lists only the three available writing commands.
+**Version 1.1 (build 11).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. Craft is deferred. The helper lists only the three available writing commands.
 
 Ship no vocabulary lists. For each applicable request, use the corresponding local Markdown file in `~/Library/Application Support/Articulator/Lexicon/` if present. The author's files are symlinks to the Rayvel lexicon. Without a file, use Gemini’s general vocabulary. Never package private Markdown, definitions, or source examples.
 
@@ -101,7 +101,9 @@ When clicked, each pane slides from its own edge and can reverse mid-transition.
 
 Use ⌘. to hide both panels and press it again to restore the previous layout. If both panels were already hidden manually, ⌘. opens Notes. Moving the cursor or editing while focused discards stale suggestions. The text inset is 32 points on either side and 16 vertically.
 
-Use one color scheme. The background is `#141414`, the text is `#C8C8C8`, and the accent is `#FF6B80`. Bundle Manrope and Inter for use inside Articulator. Offer Kalam, Helvetica, JetBrains Mono and Georgia when installed.
+Dark mode defaults to `#141414` with `#C8C8C8` text. Offer White Mode only in the menu bar under View. Remember the choice across launches. White Mode uses `#FFFFFF` across the editor and both panels with `#141414` editor text. Keep the `#FF6B80` accent and use deeper coral for selected suggestions on white.
+
+Bundle Manrope and Inter for use inside Articulator. Offer Kalam, Helvetica, JetBrains Mono and Georgia when installed.
 
 ## Architecture and existing material
 

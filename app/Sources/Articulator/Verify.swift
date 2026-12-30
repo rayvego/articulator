@@ -222,8 +222,25 @@ func verify(_ editor: Editor) async {
     capture("phrases")
     let bothWidth = width()
     let selectedPhrase = text.selectedRange()
+    guard let menu = NSApp.mainMenu?.item(withTitle: "View")?.submenu,
+          let white = menu.item(withTitle: "White Mode") else { exit(1) }
+    func toggleWhite() {
+        menu.performActionForItem(at: menu.index(of: white))
+        check((white.state == .on) == editor.library.preferences.bool(forKey: "whiteMode"))
+    }
+    toggleWhite()
+    try? await Task.sleep(for: .milliseconds(300))
+    check(white.state == .on && window.backgroundColor == .white)
+    check(width() == bothWidth && text.selectedRange() == selectedPhrase)
+    capture("white")
     key(".", command: true)
     check(width() > initial && text.selectedRange() == selectedPhrase)
+    capture("white-focus")
+    toggleWhite()
+    toggleWhite()
+    toggleWhite()
+    try? await Task.sleep(for: .milliseconds(300))
+    check(white.state == .off && window.effectiveAppearance.name == .darkAqua)
     capture("focus")
     key(".", command: true)
     check(width() == bothWidth && text.selectedRange() == selectedPhrase)

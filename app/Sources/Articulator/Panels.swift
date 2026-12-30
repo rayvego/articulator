@@ -2,6 +2,14 @@ import SwiftUI
 
 let pink = NSColor(srgbRed: 1, green: 107/255, blue: 128/255, alpha: 1)
 
+private struct PanelBackground: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        if scheme == .light { Color.white.ignoresSafeArea() }
+    }
+}
+
 struct Notes: View {
     @State private var showingTrash = false
     @State private var frames: [String: CGRect] = [:]
@@ -77,6 +85,7 @@ struct Notes: View {
                 Spacer()
             }.padding(16)
         }
+        .background { PanelBackground() }
     }
 
     private func sidebarRow<Content: View>(@ViewBuilder content: () -> Content) -> some View {
@@ -185,6 +194,11 @@ struct Helper: View {
     var choose: () -> Void = {}
 
     var body: some View {
+        content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background { PanelBackground() }
+    }
+
+    @ViewBuilder private var content: some View {
         if let session {
             WordPanel(session: session)
         } else if let rewrite {

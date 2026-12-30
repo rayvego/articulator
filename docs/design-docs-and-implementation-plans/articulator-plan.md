@@ -16,6 +16,8 @@ Check a box only after recording how you verified it. For skipped work, record t
 
 ## Development workflow
 
+Build 11: `make -C app capture` checked the White Mode menu state, saved preference, rapid toggles, selection and focus. Inspected both appearances with panels open and closed. `testWhiteModePreservesUndoAndDraft` exercised menu clicks, undo, redo, relaunch and typing. The test runner could not read the app’s preference suite directly. Keyboard-only menu navigation was inconclusive. VoiceOver and system Reduce Motion remain untested.
+
 Version 1.1 (build 10) marks the release of builds 5–9: native hide commands, bundled fonts, undo and line deletion fixes, Delete All in Trash, loading shimmer and smooth caret movement.
 
 Build 9: `make -C app capture` recorded the highlight at two positions and checked dismissal, caret movement, rapid reversal, settling and typing. Seven UI tests passed on the first complete run. Two failed to attach screenshots and passed on retry after making attachments conditional on screen capture access. The motion checks used synthetic input. System Reduce Motion, dictation and mouse tracking remain untested.
