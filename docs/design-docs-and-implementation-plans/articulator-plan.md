@@ -1,6 +1,6 @@
 # Articulator implementation plan
 
-**Next step.** Use v1.0 for everyday writing. Development is paused until the writer wants to resume. Keep the installed copy in `~/Applications/Articulator.app` separate from development builds.
+**Next step.** Use v1.1 for everyday writing. Keep the installed copy in `~/Applications/Articulator.app` separate from development builds.
 
 **Current state.** The native editor stores notes and Trash in `~/Library/Application Support/Articulator/Notes.sqlite` and restores the last selected note. ⌘J and ⌘L support an optional word list. ⌘I supports a separate phrase list. The craft demo and shortcut are removed.
 
@@ -15,6 +15,8 @@ Check a box only after recording how you verified it. For skipped work, record t
 - [x] Record the command priorities. Checked the product doc against the latest request. Words require explicit lexicon candidates, clarity can take a normal AI delay, and craft is for the second pass.
 
 ## Development workflow
+
+Version 1.1 (build 10) marks the release of builds 5–9: native hide commands, bundled fonts, undo and line deletion fixes, Delete All in Trash, loading shimmer and smooth caret movement.
 
 Build 9: `make -C app capture` recorded the highlight at two positions and checked dismissal, caret movement, rapid reversal, settling and typing. Seven UI tests passed on the first complete run. Two failed to attach screenshots and passed on retry after making attachments conditional on screen capture access. The motion checks used synthetic input. System Reduce Motion, dictation and mouse tracking remain untested.
 
