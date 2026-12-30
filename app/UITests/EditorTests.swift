@@ -38,12 +38,19 @@ final class EditorTests: XCTestCase {
         app.launch()
         let draft = app.textViews["draft"]
         draft.typeText("Above\n")
-        for _ in 0..<3 { app.typeKey("-", modifierFlags: []) }
-        XCTAssertEqual(draft.value as? String, "Above\n---")
-        app.typeKey(.delete, modifierFlags: [])
+        app.typeText("--")
+        Thread.sleep(forTimeInterval: 0.6)
         XCTAssertEqual(draft.value as? String, "Above\n--")
         app.typeKey("-", modifierFlags: [])
-        app.typeKey(.return, modifierFlags: [])
+        XCTAssertEqual(draft.value as? String, "Above\n---\n")
+        for key in [XCUIKeyboardKey.leftArrow, .upArrow, .delete] {
+            app.typeKey(key, modifierFlags: [])
+            XCTAssertEqual(draft.value as? String, "Above\n---\n")
+            app.typeKey(.delete, modifierFlags: [])
+            XCTAssertEqual(draft.value as? String, "Above\n")
+            app.typeText("---")
+            XCTAssertEqual(draft.value as? String, "Above\n---\n")
+        }
         app.typeText("Below")
         XCTAssertEqual(draft.value as? String, "Above\n---\nBelow")
         app.typeKey("q", modifierFlags: .command)

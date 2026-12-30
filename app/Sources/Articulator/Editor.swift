@@ -19,7 +19,8 @@ private final class DividerFragment: NSTextLayoutFragment {
         let size = ruleSize
         context.saveGState()
         context.setFillColor(NSColor.labelColor.withAlphaComponent(0.24).cgColor)
-        context.fill(CGRect(x: point.x, y: (point.y + size.height / 2).rounded(), width: size.width, height: 1))
+        let center = textLineFragments.first?.typographicBounds.midY ?? size.height / 2
+        context.fill(CGRect(x: point.x, y: (point.y + center).rounded(), width: size.width, height: 1))
         context.restoreGState()
     }
 }
@@ -43,22 +44,48 @@ final class DraftTextView: NSTextView {
     }
 
     override func keyDown(with event: NSEvent) {
-        // Preserve smart dashes in prose while allowing a standalone --- line.
-        let protectHyphens = event.characters == "-" && isAutomaticDashSubstitutionEnabled
-            && isDividerPrefix
-        if protectHyphens { isAutomaticDashSubstitutionEnabled = false }
-        defer { if protectHyphens { isAutomaticDashSubstitutionEnabled = true } }
-        moveCaret { super.keyDown(with: event) }
+        moveCaret {
+            if event.characters == "-", event.modifierFlags.intersection([.command, .control, .option]).isEmpty,
+               !hasMarkedText(), insertDividerHyphen() { return }
+            super.keyDown(with: event)
+        }
     }
 
-    private var isDividerPrefix: Bool {
+    private func insertDividerHyphen() -> Bool {
         let source = string as NSString
         let cursor = selectedRange()
         guard cursor.length == 0 else { return false }
-        let line = source.paragraphRange(for: cursor)
-        let length = cursor.location - line.location
-        return length <= 2 && source.substring(with: NSRange(location: line.location, length: length))
-            .allSatisfy { $0 == "-" }
+        var start = 0, end = 0, contentEnd = 0
+        source.getParagraphStart(&start, end: &end, contentsEnd: &contentEnd, for: cursor)
+        guard cursor.location == contentEnd, contentEnd - start <= 2,
+              source.substring(with: NSRange(location: start, length: contentEnd - start))
+                .allSatisfy({ $0 == "-" }) else { return false }
+        if contentEnd - start < 2 {
+            insertText("-", replacementRange: cursor)
+        } else {
+            breakUndoCoalescing()
+            // Reuse an existing blank line without pushing the rest of the note down.
+            let blankBelow = end > contentEnd && (end == source.length || source.character(at: end) == 10)
+            insertText(blankBelow ? "-" : "-\n", replacementRange: cursor)
+            if blankBelow { setSelectedRange(NSRange(location: end + 1, length: 0)) }
+            scrollRangeToVisible(selectedRange())
+            breakUndoCoalescing()
+        }
+        return true
+    }
+
+    func handleDivider(_ command: Selector) -> Bool {
+        let cursor = selectedRange()
+        let source = string as NSString
+        guard cursor.length == 0, cursor.location >= 4,
+              command == #selector(moveLeft(_:)) || command == #selector(moveBackward(_:))
+                || command == #selector(moveUp(_:)) || command == #selector(deleteBackward(_:)) else { return false }
+        let range = NSRange(location: cursor.location - 4, length: 4)
+        guard source.substring(with: range) == "---\n",
+              range.location == 0 || source.character(at: range.location - 1) == 10 else { return false }
+        setSelectedRange(range)
+        scrollRangeToVisible(range)
+        return true
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -77,13 +104,13 @@ final class DraftTextView: NSTextView {
         let viewport = visibleRect
         edit()
         guard selectedRange().length == 0, !hasMarkedText(), let target = caret,
-              viewport == visibleRect else {
+              viewport == visibleRect, target === layer, target.position.y == start.y else {
             layer.removeAnimation(forKey: "caretGlide")
             return
         }
         guard start != target.position else { return }
         let glide = CABasicAnimation(keyPath: "position")
-        glide.fromValue = visibleStart
+        glide.fromValue = CGPoint(x: visibleStart.x, y: start.y)
         glide.toValue = target.position
         glide.duration = 0.1
         glide.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
@@ -146,6 +173,8 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         text.isRichText = false
+        // Smart dashes can replace a completed divider after the caret leaves it.
+        text.isAutomaticDashSubstitutionEnabled = false
         text.textLayoutManager?.delegate = text
         text.allowsUndo = true
         text.drawsBackground = false
@@ -381,7 +410,9 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
             dismiss()
             return true
         }
-        guard !inspector.isCollapsed, !textView.hasMarkedText() else { return false }
+        guard !textView.hasMarkedText() else { return false }
+        if lookup == nil && text.handleDivider(selector) { return true }
+        guard !inspector.isCollapsed else { return false }
         if let lookup { return lookup.handle(selector) }
         if active == .clarity && selector == #selector(NSResponder.insertNewline(_:)) {
             applyRewrite(invocation)
@@ -618,8 +649,8 @@ extension Editor: @preconcurrency NSTextStorageDelegate {
         return CTFontCreateCopyWithAttributes(draftFont, 0, &thin, nil)
     }
 
-    // Keep the source plain text. Only reformat paragraphs touched by the edit.
-    func textStorage(_ storage: NSTextStorage, willProcessEditing editedMask: NSTextStorageEditActions,
+    // Formatting before character processing ends can move the caret to the paragraph end.
+    func textStorage(_ storage: NSTextStorage, didProcessEditing editedMask: NSTextStorageEditActions,
                      range editedRange: NSRange, changeInLength delta: Int) {
         guard editedMask.contains(.editedCharacters) else { return }
         style(storage, in: (storage.string as NSString).paragraphRange(for: editedRange))

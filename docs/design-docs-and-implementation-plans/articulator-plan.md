@@ -16,6 +16,8 @@ Check a box only after recording how you verified it. For skipped work, record t
 
 ## Development workflow
 
+Build 14: reproduced the caret advancing past a newline after each hyphen. Applying italic attributes after character processing fixed it. AppKit also substituted an em dash after the caret moved. Filtering checking results was unreliable, so disable smart dashes in the editor. Three consecutive native divider tests passed, including pausing after two hyphens, selection by Left, Up and Backspace, deletion and relaunch. Inspected full-width selection and the focused window. System Reduce Motion, VoiceOver and IME composition remain untested.
+
 Build 13: `make -C app capture` checked two full-width dividers and inline hyphens. Inspected the complete white window with panels open and dark window with both closed. The native divider test passed typing, deletion and relaunch on retry. The first run saw an unexpected trailing character after relaunch. The italic test passed. System Reduce Motion and VoiceOver remain untested.
 
 Build 12: `make -C app capture` and `verify` checked italic rendering, titles, undo and multi-paragraph edits. Inspected Manrope in dark and white windows with panels closed and open. `testItalic` and `testTypingUndoAndLineDelete` passed, including ⌘⇧I, undo, redo and reopening after ⌘Q. The initial forced test termination missed the pending save. Hidden underscores remain character positions and can appear in copied text. VoiceOver, IME composition and system Reduce Motion remain untested.

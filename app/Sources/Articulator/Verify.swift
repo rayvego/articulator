@@ -136,7 +136,7 @@ func verify(_ editor: Editor) async {
     // Synthetic keystrokes share one run loop turn. Give each edit its own event.
     undo.groupsByEvent = false
     func key(_ characters: String, command: Bool = false) {
-        let codes: [String: UInt16] = ["i":34, "j":38, "l":37, "1":18, "2":19, ".":47,
+        let codes: [String: UInt16] = ["i":34, "j":38, "l":37, "1":18, "2":19, ".":47, "-":27, "\u{7f}":51,
                                       "\u{F701}":125, "\r":36, "\u{1b}":53]
         guard let code = codes[characters], let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
             modifierFlags: command ? .command : [], timestamp: 0,
@@ -382,6 +382,48 @@ func verify(_ editor: Editor) async {
     let second = (text.string as NSString).range(of: "second")
     check(text.textStorage?.attribute(.font, at: second.location, effectiveRange: nil) as? NSFont == slant)
     print("Passed italic rendering, titles, toggle and undo")
+    text.string = "A _word_ remains.\nNext"
+    text.setSelectedRange(NSRange(location: 4, length: 0))
+    undo.beginUndoGrouping()
+    key("-")
+    undo.endUndoGrouping()
+    check(text.string == "A _w-ord_ remains.\nNext" && text.selectedRange().location == 5,
+          "Formatting moved the insertion point")
+    text.string = "Above\n\n\n\nBelow"
+    text.setSelectedRange(NSRange(location: 6, length: 0))
+    for count in 1...3 {
+        undo.beginUndoGrouping()
+        key("-")
+        undo.endUndoGrouping()
+        check(text.selectedRange().location == (count == 3 ? 10 : 6 + count), "Hyphen moved to wrong line")
+    }
+    check(text.string == "Above\n---\n\n\nBelow")
+    key("\u{7f}")
+    check(text.selectedRange() == NSRange(location: 6, length: 4), "Select previous divider")
+    try? await Task.sleep(for: .milliseconds(100))
+    capture("divider-selected")
+    undo.beginUndoGrouping()
+    key("\u{7f}")
+    undo.endUndoGrouping()
+    check(text.string == "Above\n\n\nBelow")
+    undo.undo()
+    check(text.string == "Above\n---\n\n\nBelow")
+    print("Passed blank-line typing, divider selection, deletion and undo")
+    for arrow in ["\u{F702}", "\u{F700}", "\u{7f}"] {
+        text.string = "Above\n---\n"
+        text.setSelectedRange(NSRange(location: 10, length: 0))
+        text.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero,
+            modifierFlags: arrow == "\u{7f}" ? [] : [.function, .numericPad], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: arrow,
+            charactersIgnoringModifiers: arrow, isARepeat: false,
+            keyCode: arrow == "\u{F702}" ? 123 : arrow == "\u{F700}" ? 126 : 51)!)
+        try? await Task.sleep(for: .milliseconds(100))
+        check(text.selectedRange() == NSRange(location: 6, length: 4), "Expected full divider selection")
+        undo.beginUndoGrouping()
+        key("\u{7f}")
+        undo.endUndoGrouping()
+        check(text.string == "Above\n", "Divider deletion left a blank line")
+    }
     text.string = "First thought.\n---\nA _second_ thought.\nInline---hyphens.\n---"
     text.setSelectedRange(NSRange(location: text.string.utf16.count, length: 0))
     try? await Task.sleep(for: .milliseconds(350))
