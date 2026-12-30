@@ -197,6 +197,31 @@ final class DraftTextView: NSTextView {
     }
 }
 
+private final class PrivacyBlur: NSVisualEffectView {
+    init(over content: NSView) {
+        super.init(frame: content.bounds)
+        autoresizingMask = [.width, .height]
+        blendingMode = .withinWindow
+        material = .popover
+        state = .active
+        alphaValue = 0
+        setAccessibilityElement(false)
+        content.addSubview(self)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func cover(_ covered: Bool, animated: Bool) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = animated ? (covered ? 0.10 : 0.18) : 0
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
+            animator().alphaValue = covered ? 1 : 0
+        }
+    }
+}
+
 @MainActor
 final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     let text = DraftTextView(usingTextLayoutManager: true)
@@ -213,6 +238,9 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     private let helper = NSHostingController(rootView: Helper())
     private let split = NSSplitViewController()
+    private var privacy: PrivacyBlur?
+    private var modalPrivacy: PrivacyBlur?
+    private var covered = false
     let library: Library
     private var pending: Task<Void, Never>?
     private var lastEdit: ContinuousClock.Instant?
@@ -286,7 +314,14 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         split.addSplitViewItem(notes)
         split.addSplitViewItem(NSSplitViewItem(viewController: page))
         split.addSplitViewItem(inspector)
-        window.contentViewController = split
+        let root = NSViewController()
+        root.view = NSView(frame: window.contentView!.bounds)
+        root.addChild(split)
+        split.view.frame = root.view.bounds
+        split.view.autoresizingMask = [.width, .height]
+        root.view.addSubview(split.view)
+        window.contentViewController = root
+        privacy = PrivacyBlur(over: root.view)
         window.setContentSize(NSSize(width: 1100, height: 720))
         let toolbar = NSToolbar(identifier: "Writing")
         toolbar.delegate = self
@@ -296,6 +331,22 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         installMenu()
         window.initialFirstResponder = text
         display(try library.open(library.selected))
+    }
+
+    func setPrivacy(_ hidden: Bool, reduceMotion: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) {
+        guard covered != hidden else { return }
+        covered = hidden
+        updateTitle()
+        privacy?.cover(hidden, animated: !reduceMotion)
+        if hidden, let content = NSApp.modalWindow?.contentView, content.window !== window,
+           modalPrivacy?.superview !== content {
+            modalPrivacy = PrivacyBlur(over: content)
+        }
+        modalPrivacy?.cover(hidden, animated: !reduceMotion)
+    }
+
+    private func updateTitle() {
+        window.title = covered ? "Articulator" : library.current.title
     }
 
     func setFont(_ name: String) {
@@ -519,7 +570,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     private func saved(_ draft: Draft) {
         dirty = false
         library.saved(draft)
-        window.title = library.current.title
+        updateTitle()
         window.subtitle = ""
     }
 
@@ -558,7 +609,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         text.undoManager?.removeAllActions()
         text.setSelectedRange(NSRange(location: 0, length: 0))
         text.scrollToBeginningOfDocument(nil)
-        window.title = library.current.title
+        updateTitle()
         window.subtitle = ""
         window.makeFirstResponder(text)
         // A sidebar click finishes assigning focus after the selection binding returns.

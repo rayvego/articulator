@@ -16,6 +16,8 @@ Check a box only after recording how you verified it. For skipped work, record t
 
 ## Development workflow
 
+Build 18: `--verify --capture --privacy-only` switched to Finder and back with an isolated draft. Checked title privacy during autosave, selection, scroll position and editor focus. Inspected the inactive dark window, reversal, and White Mode in Focus Mode with injected Reduce Motion. System Reduce Motion, modal dialogs, Mission Control and VoiceOver remain untested.
+
 Build 17: `--verify --click-only` reproduced the cross-line click replay with the window active. The fixed build checked the animation endpoints and intermediate presentation position during a synthetic held click, then confirmed no replay on release. Physical mouse and trackpad testing and system Reduce Motion remain open.
 
 Version 1.2 (build 16) includes White Mode, inline italics, full-width dividers and the caret fixes from builds 11–15.

@@ -120,9 +120,6 @@ func verify(_ editor: Editor) async {
         await verifyClick(editor)
         return
     }
-    withExtendedLifetime(HideOthersProbe()) { $0.verifyShortcut(in: editor.window) }
-    do { try verifyVocabulary() }
-    catch { print("Vocabulary verification failed: \(error)"); exit(1) }
     let text = editor.text
     let window = editor.window
     func capture(_ name: String) {
@@ -159,6 +156,57 @@ func verify(_ editor: Editor) async {
         return text.enclosingScrollView?.frame.width ?? 0
     }
     let initial = width()
+    if CommandLine.arguments.contains("--privacy-only") {
+        let body = "A private draft\n" + String(repeating: "The first line of the story is still a secret.\n", count: 45)
+        undo.beginUndoGrouping()
+        text.insertText(body, replacementRange: text.selectedRange())
+        undo.endUndoGrouping()
+        key("2", command: true)
+        let selection = NSRange(location: 1250, length: 8)
+        text.setSelectedRange(selection)
+        text.scrollRangeToVisible(selection)
+        try? await Task.sleep(for: .milliseconds(150))
+        let offset = text.visibleRect.minY
+        capture("privacy-open")
+        guard let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first else {
+            print("Finder unavailable for app switch")
+            exit(1)
+        }
+        NSApp.yieldActivation(to: finder)
+        finder.activate()
+        try? await Task.sleep(for: .milliseconds(400))
+        check(!NSApp.isActive, "App did not deactivate")
+        check(window.title == "Articulator", "Autosave exposed a title")
+        capture("privacy-covered")
+        NSApp.activate(ignoringOtherApps: true)
+        try? await Task.sleep(for: .milliseconds(300))
+        check(NSApp.isActive && window.title == "A private draft", "App did not restore on activation")
+        editor.setPrivacy(true)
+        try? await Task.sleep(for: .milliseconds(150))
+        editor.setPrivacy(false)
+        try? await Task.sleep(for: .milliseconds(45))
+        editor.setPrivacy(true)
+        try? await Task.sleep(for: .milliseconds(200))
+        capture("privacy-reversed")
+        editor.setPrivacy(false)
+        try? await Task.sleep(for: .milliseconds(250))
+        check(text.selectedRange() == selection && text.visibleRect.minY == offset && width() < initial)
+        check(window.title == "A private draft" && text.string == body)
+        key(".", command: true)
+        let menu = NSApp.mainMenu!.item(withTitle: "View")!.submenu!
+        menu.performActionForItem(at: menu.indexOfItem(withTitle: "White Mode"))
+        try? await Task.sleep(for: .milliseconds(250))
+        editor.setPrivacy(true, reduceMotion: true)
+        capture("privacy-white")
+        editor.setPrivacy(false, reduceMotion: true)
+        capture("privacy-restored")
+        check(width() > initial && text.selectedRange() == selection)
+        print("Passed privacy title, autosave, reversal, focus and selection checks")
+        return
+    }
+    withExtendedLifetime(HideOthersProbe()) { $0.verifyShortcut(in: editor.window) }
+    do { try verifyVocabulary() }
+    catch { print("Vocabulary verification failed: \(error)"); exit(1) }
     if CommandLine.arguments.contains("--divider-only") {
         text.string = "First thought.\n---\nAnother thought.\n---"
         let end = text.string.utf16.count

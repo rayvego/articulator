@@ -23,6 +23,9 @@ final class App: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)
             return
         }
+        if !verifying && !measuring && !NSApp.isActive {
+            editor.setPrivacy(true, reduceMotion: true)
+        }
         editor.window.makeKeyAndOrderFront(nil)
         if measuring {
             Task { @MainActor in
@@ -41,6 +44,14 @@ final class App: NSObject, NSApplicationDelegate {
         } else {
             NSApp.activate(ignoringOtherApps: true)
         }
+    }
+
+    func applicationWillResignActive(_ notification: Notification) {
+        currentEditor?.setPrivacy(true)
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        currentEditor?.setPrivacy(false)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
