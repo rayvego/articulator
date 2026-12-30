@@ -16,6 +16,9 @@ struct FixtureWords: WordProvider {
         case .meaning:
             await receive(#"{"meaning":"A feeling that your effort will change nothing.","examples":["She sensed the futility of arguing.","The empty nets drove home the futility of our search."]}"#)
         case .suggestions(let query):
+            if query.passage.before == "The first thing I noticed was " {
+                try await Task.sleep(for: .seconds(3))
+            }
             if query.phrases {
                 let phrases = query.anchor == nil
                     ? ["skirt the issue", "beat around the bush", "dance around the question", "avoid getting to the heart of the matter"]
@@ -154,6 +157,48 @@ func verify(_ editor: Editor) async {
     let initial = width()
     check(window.toolbar?.visibleItems?.contains { $0.label == "Font" && $0.image != nil } == true)
     capture("notes")
+    if CommandLine.arguments.contains("--capture") {
+        text.string = "The first thing I noticed was "
+        text.setSelectedRange(NSRange(location: text.string.utf16.count, length: 0))
+        key("j", command: true)
+        try? await Task.sleep(for: .milliseconds(630))
+        capture("shimmer-start")
+        try? await Task.sleep(for: .milliseconds(430))
+        capture("shimmer-end")
+        check(editor.lookup?.loading == true)
+        key("\u{1b}")
+        check(editor.lookup == nil && width() == initial)
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        try? await Task.sleep(for: .milliseconds(100))
+        let end = text.selectedRange().location
+        func arrow(_ left: Bool) {
+            let symbol = left ? "\u{F702}" : "\u{F703}"
+            text.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero,
+                modifierFlags: [.function, .numericPad], timestamp: 0, windowNumber: window.windowNumber,
+                context: nil, characters: symbol, charactersIgnoringModifiers: symbol,
+                isARepeat: false, keyCode: left ? 123 : 124)!)
+        }
+        func caretLayer() -> CALayer? { text.subviews.first { $0 is NSTextInsertionIndicator }?.layer }
+        arrow(true)
+        check(text.selectedRange().location == end - 1, "Caret movement delayed")
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        check((caretLayer()?.animation(forKey: "caretGlide") != nil) == !reduce, "Caret motion preference")
+        try? await Task.sleep(for: .milliseconds(25))
+        arrow(false)
+        check(text.selectedRange().location == end, "Caret reversal")
+        try? await Task.sleep(for: .milliseconds(240))
+        check(caretLayer()?.presentation()?.position == caretLayer()?.position, "Caret did not settle")
+        undo.beginUndoGrouping()
+        text.keyDown(with: NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: 0, windowNumber: window.windowNumber, context: nil,
+            characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0)!)
+        undo.endUndoGrouping()
+        check(text.selectedRange().location == end + 1 && text.string.hasSuffix(" a"))
+        check((caretLayer()?.animation(forKey: "caretGlide") != nil) == !reduce, "Typing caret motion")
+        undo.undo()
+        print("Passed caret movement, typing and rapid reversal")
+    }
     for sample in ["asdfasdf\n", "qwerty", "!!!!!!", "klsjdfgh", "zzzzzz", "asdf jkl"] {
         text.string = sample
         text.setSelectedRange(NSRange(location: sample.utf16.count, length: 0))

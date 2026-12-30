@@ -5,9 +5,48 @@ enum Assistance: String {
     case words, phrases, clarity
 }
 
+final class DraftTextView: NSTextView {
+    private var caret: CALayer? {
+        subviews.first { $0 is NSTextInsertionIndicator }?.layer
+    }
+
+    override func keyDown(with event: NSEvent) {
+        moveCaret { super.keyDown(with: event) }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        moveCaret { super.mouseDown(with: event) }
+    }
+
+    // Only move the presentation layer. AppKit updates the actual insertion point immediately.
+    private func moveCaret(_ edit: () -> Void) {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              selectedRange().length == 0, !hasMarkedText(), let layer = caret else {
+            edit()
+            return
+        }
+        let start = layer.position
+        let visibleStart = layer.presentation()?.position ?? start
+        let viewport = visibleRect
+        edit()
+        guard selectedRange().length == 0, !hasMarkedText(), let target = caret,
+              viewport == visibleRect else {
+            layer.removeAnimation(forKey: "caretGlide")
+            return
+        }
+        guard start != target.position else { return }
+        let glide = CABasicAnimation(keyPath: "position")
+        glide.fromValue = visibleStart
+        glide.toValue = target.position
+        glide.duration = 0.1
+        glide.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
+        target.add(glide, forKey: "caretGlide")
+    }
+}
+
 @MainActor
 final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
-    let text = NSTextView(usingTextLayoutManager: true)
+    let text = DraftTextView(usingTextLayoutManager: true)
     let window = NSWindow(
         contentRect: NSRect(x: 0, y: 0, width: 1100, height: 720),
         styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],

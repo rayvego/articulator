@@ -2,6 +2,15 @@ import XCTest
 
 final class EditorTests: XCTestCase {
     @MainActor
+    private func attachWindow(_ app: XCUIApplication) {
+        // The UI test runner has separate screen recording permissions from the app.
+        guard CGPreflightScreenCaptureAccess() else { return }
+        let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    @MainActor
     func testTypingUndoAndLineDelete() {
         let app = XCUIApplication()
         app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
@@ -48,9 +57,7 @@ final class EditorTests: XCTestCase {
         let empty = app.buttons["Delete All…"]
         XCTAssertFalse(empty.exists)
         trash.click()
-        let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-        shot.lifetime = .keepAlways
-        add(shot)
+        attachWindow(app)
         empty.click()
         XCTAssertTrue(app.staticTexts["Permanently delete all 2 notes in Trash?"].exists)
         app.buttons["Cancel"].click()
@@ -282,9 +289,7 @@ final class EditorTests: XCTestCase {
         XCTAssertTrue(instructions.waitForExistence(timeout: 2))
         XCTAssertFalse(app.staticTexts["Fixed examples"].exists)
         XCTAssertFalse(app.menuItems["Find patterns"].exists)
-        let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
-        shot.lifetime = .keepAlways
-        add(shot)
+        attachWindow(app)
         helper.click()
         XCTAssertTrue(instructions.waitForNonExistence(timeout: 2))
         app.typeKey("a", modifierFlags: .command)

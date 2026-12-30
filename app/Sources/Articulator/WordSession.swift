@@ -15,7 +15,8 @@ final class WordSession: ObservableObject {
     @Published private(set) var page = Page(anchor: nil)
     @Published private(set) var loading = false
     enum Definition: Equatable {
-        case status(String)
+        case loading
+        case failed(String)
         case ready(WordMeaning)
     }
     @Published private(set) var definition: Definition?
@@ -118,7 +119,7 @@ final class WordSession: ObservableObject {
         focus()
         guard !close, let word = page.current else { return }
         if let saved = page.meanings[word] { definition = .ready(saved); return }
-        definition = .status("Looking up meaning…")
+        definition = .loading
         meaningTask = Task { [weak self, provider, passage] in
             do {
                 try await provider.stream(.meaning(passage, word)) { [weak self] answer in
@@ -127,11 +128,11 @@ final class WordSession: ObservableObject {
                         let meaning = try WordMeaning.parse(answer, for: word)
                         self?.page.meanings[word] = meaning
                         self?.definition = .ready(meaning)
-                    } catch { self?.definition = .status(error.localizedDescription) }
+                    } catch { self?.definition = .failed(error.localizedDescription) }
                 }
             } catch {
                 guard !Task.isCancelled else { return }
-                self?.definition = .status(error.localizedDescription)
+                self?.definition = .failed(error.localizedDescription)
             }
         }
     }
@@ -166,7 +167,6 @@ struct WordPanel: View {
                      (session.phrases ? "Idioms and phrases" : session.passage.description.isEmpty ? "Next word" : "For your selection"))
                     .font(.headline).lineLimit(2)
                 Spacer()
-                if session.loading { ProgressView().controlSize(.small) }
             }
             HStack {
                 if !session.phrases {
@@ -181,6 +181,11 @@ struct WordPanel: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 2) {
+                        if session.loading && session.page.words.isEmpty {
+                            LoadingText(session.page.anchor != nil ? "Finding related suggestions" :
+                                        session.phrases ? "Finding phrases" : "Finding words")
+                                .padding(.horizontal, 6).frame(minHeight: 32)
+                        }
                         ForEach(Array(session.page.words.enumerated()), id: \.element) { index, word in
                             row(index, word).id(word)
                         }
@@ -224,7 +229,8 @@ struct WordPanel: View {
             if selected, let definition = session.definition {
                 VStack(alignment: .leading, spacing: 6) {
                     switch definition {
-                    case .status(let message): Text(message)
+                    case .loading: LoadingText("Looking up meaning")
+                    case .failed(let message): Text(message)
                     case .ready(let entry):
                         Text("Meaning").font(.caption.weight(.semibold)).foregroundStyle(Color.primary.opacity(0.75))
                         Text(entry.meaning)

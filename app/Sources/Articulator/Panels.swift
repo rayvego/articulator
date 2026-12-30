@@ -142,6 +142,39 @@ struct Notes: View {
     }
 }
 
+struct LoadingText: View {
+    let message: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var direction
+    @State private var sweeping = false
+
+    init(_ message: String) { self.message = message }
+
+    var body: some View {
+        let label = Text(message)
+        label.foregroundStyle(Color.primary.opacity(0.65))
+            .overlay {
+                if !reduceMotion {
+                    GeometryReader { proxy in
+                        let width = proxy.size.width
+                        let sign: CGFloat = direction == .rightToLeft ? -1 : 1
+                        LinearGradient(colors: [.clear, .primary, .clear],
+                                       startPoint: UnitPoint(x: 0.2, y: 0),
+                                       endPoint: UnitPoint(x: 0.8, y: 1))
+                            .offset(x: sign * width * (sweeping ? 1 : -1))
+                            .animation(.linear(duration: 2).repeatForever(autoreverses: false),
+                                       value: sweeping)
+                            .onAppear { sweeping = true }
+                            .onDisappear { sweeping = false }
+                    }
+                    .mask(label)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+                }
+            }
+    }
+}
+
 struct Helper: View {
     enum Preview {
         case loading, result(Rewrite), failed(String)
@@ -159,7 +192,7 @@ struct Helper: View {
                 Text("Rewrite for clarity").font(.headline)
                 switch rewrite {
                 case .loading:
-                    HStack { ProgressView().controlSize(.small); Text("Revising selection…") }
+                    LoadingText("Revising selection")
                 case .result(.edited(let text)):
                     ScrollView {
                         Text(verbatim: text.trimmingCharacters(in: .whitespacesAndNewlines))
