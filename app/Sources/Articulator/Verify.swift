@@ -116,6 +116,10 @@ private final class HideOthersProbe: NSObject {
 
 @MainActor
 func verify(_ editor: Editor) async {
+    if CommandLine.arguments.contains("--click-only") {
+        await verifyClick(editor)
+        return
+    }
     withExtendedLifetime(HideOthersProbe()) { $0.verifyShortcut(in: editor.window) }
     do { try verifyVocabulary() }
     catch { print("Vocabulary verification failed: \(error)"); exit(1) }
@@ -528,6 +532,53 @@ func verify(_ editor: Editor) async {
         check(editor.text.string == "\n  \nA note 🐦\nLast line")
     }
     catch { print("Library verification failed: \(error)"); exit(1) }
+}
+
+@MainActor
+private func verifyClick(_ editor: Editor) async {
+    NSApp.activate(ignoringOtherApps: true)
+    let text = editor.text
+    text.string = "First line\nSecond line\nLast line"
+    text.setSelectedRange(NSRange(location: text.string.utf16.count, length: 0))
+    try? await Task.sleep(for: .milliseconds(180))
+    let window = editor.window
+    guard let start = text.subviews.first(where: { $0 is NSTextInsertionIndicator })?.layer?.position else {
+        print("No insertion indicator for click test")
+        exit(1)
+    }
+    let point = text.convert(NSPoint(x: 39, y: 26), to: nil)
+    let mouse: @MainActor @Sendable (NSEvent.EventType) -> NSEvent = { type in
+        NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                           timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                           context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+    }
+    let sample = Timer(timeInterval: 0.035, repeats: false) { _ in
+        MainActor.assumeIsolated {
+            let layer = editor.text.subviews.first { $0 is NSTextInsertionIndicator }?.layer
+            let glide = layer?.animation(forKey: "caretGlide") as? CABasicAnimation
+            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                check(glide == nil, "Click animated under Reduce Motion")
+            } else {
+                check((glide?.fromValue as? CGPoint) == start && (glide?.toValue as? CGPoint) == layer?.position,
+                      "Click glide endpoints")
+                let y = layer?.presentation()?.position.y ?? start.y
+                check(y < start.y && y > (layer?.position.y ?? start.y), "Caret did not travel between lines")
+            }
+        }
+    }
+    sample.fireDate = Date().addingTimeInterval(0.035)
+    RunLoop.main.add(sample, forMode: .eventTracking)
+    let timer = Timer(timeInterval: 0.23, repeats: false) { _ in
+        MainActor.assumeIsolated { NSApp.postEvent(mouse(.leftMouseUp), atStart: true) }
+    }
+    timer.fireDate = Date().addingTimeInterval(0.23)
+    RunLoop.main.add(timer, forMode: .eventTracking)
+    text.mouseDown(with: mouse(.leftMouseDown))
+    check(!sample.isValid, "Mouse tracking sample missed")
+    let layer = text.subviews.first { $0 is NSTextInsertionIndicator }?.layer
+    check(text.selectedRange().location < 10, "Click missed first line")
+    check(layer?.animation(forKey: "caretGlide") == nil, "Glide replayed on release")
+    print("Passed held click without replay")
 }
 
 @MainActor

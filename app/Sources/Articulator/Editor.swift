@@ -39,9 +39,10 @@ extension DraftTextView: @preconcurrency NSTextLayoutManagerDelegate {
 }
 
 final class DraftTextView: NSTextView {
-    private var caret: CALayer? {
-        subviews.first { $0 is NSTextInsertionIndicator }?.layer
+    private var indicator: NSTextInsertionIndicator? {
+        subviews.first { $0 is NSTextInsertionIndicator } as? NSTextInsertionIndicator
     }
+    private var caret: CALayer? { indicator?.layer }
 
     override func keyDown(with event: NSEvent) {
         moveCaret {
@@ -135,7 +136,35 @@ final class DraftTextView: NSTextView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        moveCaret { super.mouseDown(with: event) }
+        guard event.clickCount == 1, !event.modifierFlags.contains(.shift),
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+              selectedRange().length == 0, !hasMarkedText(),
+              let indicator, let layer = indicator.layer else {
+            super.mouseDown(with: event)
+            return
+        }
+        // AppKit tracks the mouse until release. Animate the first frame change inside
+        // that tracking loop, before the new position can appear on screen.
+        let initial = indicator.frame.origin
+        let start = layer.presentation()?.position ?? layer.position
+        let viewport = visibleRect
+        let wasPosting = indicator.postsFrameChangedNotifications
+        indicator.postsFrameChangedNotifications = true
+        var moved = false
+        let observer = NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification,
+                                                               object: indicator, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !moved, indicator.frame.origin != initial else { return }
+                moved = true
+                guard self.visibleRect == viewport, self.selectedRange().length == 0 else { return }
+                if let target = indicator.layer { self.glide(target, from: start) }
+            }
+        }
+        defer {
+            NotificationCenter.default.removeObserver(observer)
+            indicator.postsFrameChangedNotifications = wasPosting
+        }
+        super.mouseDown(with: event)
     }
 
     // Only move the presentation layer. AppKit updates the actual insertion point immediately.
@@ -155,6 +184,10 @@ final class DraftTextView: NSTextView {
             return
         }
         guard start != target.position else { return }
+        glide(target, from: visibleStart)
+    }
+
+    private func glide(_ target: CALayer, from visibleStart: CGPoint) {
         let glide = CABasicAnimation(keyPath: "position")
         glide.fromValue = visibleStart
         glide.toValue = target.position
