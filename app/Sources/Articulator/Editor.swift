@@ -197,14 +197,11 @@ final class DraftTextView: NSTextView {
     }
 }
 
-private final class PrivacyBlur: NSVisualEffectView {
+private final class PrivacyBlur: NSView {
     init(over content: NSView) {
         super.init(frame: content.bounds)
         autoresizingMask = [.width, .height]
-        blendingMode = .withinWindow
-        material = .popover
-        state = .active
-        alphaValue = 0
+        wantsLayer = true
         setAccessibilityElement(false)
         content.addSubview(self)
     }
@@ -214,11 +211,28 @@ private final class PrivacyBlur: NSVisualEffectView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func cover(_ covered: Bool, animated: Bool) {
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = animated ? (covered ? 0.10 : 0.18) : 0
-            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
-            animator().alphaValue = covered ? 1 : 0
+        guard let effect = layer else { return }
+        let path = "backgroundFilters.privacy.inputRadius"
+        let current = (effect.presentation() ?? effect).backgroundFilters?.first as? CIFilter
+        let start = current?.value(forKey: kCIInputRadiusKey) as? NSNumber
+        let radius = covered ? 7.0 : 0.0
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        effect.removeAnimation(forKey: path)
+        guard let blur = CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: radius]) else {
+            effect.backgroundColor = covered ? NSColor.windowBackgroundColor.cgColor : nil
+            return
         }
+        blur.name = "privacy"
+        backgroundFilters = [blur]
+        guard animated else { return }
+        let fade = CABasicAnimation(keyPath: path)
+        fade.fromValue = start ?? 0
+        fade.toValue = radius
+        fade.duration = covered ? 0.10 : 0.18
+        fade.timingFunction = CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1)
+        effect.add(fade, forKey: path)
     }
 }
 
