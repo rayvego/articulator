@@ -1,6 +1,6 @@
 # Articulator implementation plan
 
-**Next step.** Use v1.1 for everyday writing. Keep the installed copy in `~/Applications/Articulator.app` separate from development builds.
+**Next step.** Use v1.2 for everyday writing. Keep the installed copy in `~/Applications/Articulator.app` separate from development builds.
 
 **Current state.** The native editor stores notes and Trash in `~/Library/Application Support/Articulator/Notes.sqlite` and restores the last selected note. ⌘J and ⌘L support an optional word list. ⌘I supports a separate phrase list. The craft demo and shortcut are removed.
 
@@ -15,6 +15,8 @@ Check a box only after recording how you verified it. For skipped work, record t
 - [x] Record the command priorities. Checked the product doc against the latest request. Words require explicit lexicon candidates, clarity can take a normal AI delay, and craft is for the second pass.
 
 ## Development workflow
+
+Version 1.2 (build 16) includes White Mode, inline italics, full-width dividers and the caret fixes from builds 11–15.
 
 Use focused checks by default. Reserve full test runs for changes that need broad coverage.
 

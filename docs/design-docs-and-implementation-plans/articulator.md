@@ -4,7 +4,7 @@ Read this and the [implementation plan](articulator-plan.md) at the start of eac
 
 Articulator is a native Mac notes app. You can write, save, and reopen notes without a model or a network connection. Writing assistance runs only when you ask for it.
 
-**Version 1.1 (build 15).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. Craft is deferred. The helper lists only the three available writing commands.
+**Version 1.2 (build 16).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. Craft is deferred. The helper lists only the three available writing commands.
 
 Ship no vocabulary lists. For each applicable request, use the corresponding local Markdown file in `~/Library/Application Support/Articulator/Lexicon/` if present. The author's files are symlinks to the Rayvel lexicon. Without a file, use Gemini’s general vocabulary. Never package private Markdown, definitions, or source examples.
 
