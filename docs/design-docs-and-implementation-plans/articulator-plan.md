@@ -16,6 +16,8 @@ Check a box only after recording how you verified it. For skipped work, record t
 
 ## Development workflow
 
+Build 22: `--verify --capture --lookup-only` checked editor width, visible rectangle and caret coordinates across repeated word and phrase lookups and dismissal near the end of a long wrapped note. Inspected the overlay in normal and Focus Mode. `testFindPhrase` and `testWritingAndPanels` passed keyboard navigation, meaning, related choices, mouse selection, undo and the toolbar helper. VoiceOver and live network timing remain untested.
+
 Build 21: `testWordCount` passed pointer hover, italics, dividers, keyboard selection and Focus Mode. `--verify --capture --count-only` checked hover exit, the menu toggle and keyboard focus. Inspected complete windows in both appearances and Focus Mode. The count runs locally off the main thread while hovering. VoiceOver remains untested.
 
 Build 20: `testReuseBlankNote` passed repeated ⌘N on a blank draft, reopening a whitespace-only draft from another note, and creating a fresh draft when a real note has the title “New Note”. Existing duplicate drafts remain untouched.

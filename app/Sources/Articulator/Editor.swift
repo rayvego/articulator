@@ -197,6 +197,75 @@ final class DraftTextView: NSTextView {
     }
 }
 
+private final class SuggestionOverlay: NSVisualEffectView {
+    private let content = NSHostingView(rootView: Helper())
+    private weak var text: NSTextView?
+
+    init() {
+        super.init(frame: .zero)
+        material = .popover
+        blendingMode = .withinWindow
+        wantsLayer = true
+        layer?.cornerRadius = 16
+        layer?.masksToBounds = true
+        layer?.borderWidth = 1
+        content.autoresizingMask = [.width, .height]
+        content.sizingOptions = []
+        addSubview(content)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        layer?.borderColor = NSColor.separatorColor.cgColor
+    }
+
+    func show(_ helper: Helper, beside text: NSTextView) {
+        guard let page = text.enclosingScrollView?.superview else { return }
+        self.text = text
+        content.rootView = helper
+        if superview == nil { page.addSubview(self) }
+        position()
+        isHidden = false
+    }
+
+    override func resize(withOldSuperviewSize oldSize: NSSize) {
+        position()
+    }
+
+    private func position() {
+        guard let text, let page = superview, let window else { return }
+        let area = page.visibleRect.intersection(page.safeAreaRect).insetBy(dx: 16, dy: 16)
+        guard area.width > 0, area.height > 0 else { return }
+        let screen = text.firstRect(forCharacterRange: text.selectedRange(), actualRange: nil)
+        let caret = page.convert(window.convertFromScreen(screen), from: nil)
+        let width = min(310, area.width)
+        let above = area.maxY - caret.maxY - 12
+        let below = caret.minY - area.minY - 12
+        let right = area.maxX - width
+        var height = min(460, area.height)
+        var x = right
+        var y = above > below ? area.maxY - height : area.minY
+        if max(above, below) < height && caret.maxX + 16 > right {
+            if caret.minX - 16 >= area.minX + width {
+                x = area.minX
+            } else {
+                height = min(height, max(above, below))
+                y = above > below ? area.maxY - height : area.minY
+            }
+        }
+        frame = NSRect(x: x, y: y, width: width, height: height)
+        content.frame = bounds
+    }
+
+    func close() {
+        text = nil
+        removeFromSuperview()
+        content.rootView = Helper()
+    }
+}
+
 private final class PrivacyBlur: NSView {
     init(over content: NSView) {
         super.init(frame: content.bounds)
@@ -251,6 +320,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         backing: .buffered, defer: false)
 
     private let helper = NSHostingController(rootView: Helper())
+    private let suggestions = SuggestionOverlay()
     private let split = NSSplitViewController()
     private var privacy: PrivacyBlur?
     private var modalPrivacy: PrivacyBlur?
@@ -403,10 +473,12 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
             self.priorPanels = nil
             setCollapsed(!priorPanels.notes, for: notes)
             setCollapsed(!priorPanels.helper, for: inspector)
+            suggestions.isHidden = false
         } else if notes.isCollapsed && inspector.isCollapsed {
             setCollapsed(false, for: notes)
         } else {
             priorPanels = (!notes.isCollapsed, !inspector.isCollapsed)
+            suggestions.isHidden = true
             setCollapsed(true, for: inspector)
             setCollapsed(true, for: notes)
         }
@@ -423,12 +495,16 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     private func toggleInspector(animated: Bool) {
         priorPanels = nil
+        if suggestions.superview != nil { dismiss(); return }
         if inspector.isCollapsed {
             resetHelper()
             helper.rootView = Helper()
             setCollapsed(false, for: inspector, animated: animated)
         }
-        else { dismiss(animated: animated) }
+        else {
+            resetHelper()
+            setCollapsed(true, for: inspector, animated: animated)
+        }
     }
 
     @objc func words() { show(.words) }
@@ -445,9 +521,9 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
             return
         }
         let token = UUID()
-        priorPanels = nil
         invocation = token
         if command == .clarity {
+            priorPanels = nil
             do {
                 let passage = try Passage(text.string, range: target, forClarity: true)
                 guard let provider = try access.provider(for: command) else { dismiss(); return }
@@ -475,6 +551,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
                 return
             }
         } else {
+            let panel: Helper
             do {
                 let passage = try Passage(text.string, range: target)
                 guard let provider = try access.provider(for: command) else { dismiss(); return }
@@ -485,15 +562,23 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
                         self.window.makeFirstResponder(self.text)
                     }, insert: { [weak self] word in self?.accept(passage.insertion(word), token: token) })
                 lookup = session
-                helper.rootView = Helper(session: session)
+                panel = Helper(session: session)
                 session.load()
             } catch WordError.insufficientContext {
-                helper.rootView = Helper(command: command)
+                panel = Helper(command: command)
             } catch {
                 dismiss()
                 showError(command == .phrases ? "Couldn’t find a phrase" : "Couldn’t find a word", error)
                 return
             }
+            active = command
+            if inspector.isCollapsed {
+                suggestions.show(panel, beside: text)
+            } else {
+                helper.rootView = panel
+            }
+            window.makeFirstResponder(text)
+            return
         }
         active = command
         setCollapsed(false, for: inspector)
@@ -519,6 +604,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     }
 
     private func resetHelper() {
+        suggestions.close()
         rewriteTask?.cancel()
         rewriteTask = nil
         replacement = nil
@@ -528,8 +614,9 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     }
 
     func dismiss(animated: Bool = false) {
+        let lookupOnly = active == .words || active == .phrases
         resetHelper()
-        setCollapsed(true, for: inspector, animated: animated)
+        if !lookupOnly { setCollapsed(true, for: inspector, animated: animated) }
         if !animated { helper.rootView = Helper() }
     }
 
@@ -563,14 +650,14 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     }
 
     func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-        if selector == #selector(NSResponder.cancelOperation(_:)), !inspector.isCollapsed {
+        if selector == #selector(NSResponder.cancelOperation(_:)), active != nil || !inspector.isCollapsed {
             dismiss()
             return true
         }
         guard !textView.hasMarkedText() else { return false }
         if lookup == nil && text.handleDivider(selector) { return true }
+        if let lookup, !inspector.isCollapsed || !suggestions.isHidden { return lookup.handle(selector) }
         guard !inspector.isCollapsed else { return false }
-        if let lookup { return lookup.handle(selector) }
         if active == .clarity && selector == #selector(NSResponder.insertNewline(_:)) {
             applyRewrite(invocation)
             return true

@@ -156,6 +156,44 @@ func verify(_ editor: Editor) async {
         return text.enclosingScrollView?.frame.width ?? 0
     }
     let initial = width()
+    if CommandLine.arguments.contains("--lookup-only") {
+        let paragraph = "The path curved through the trees before it opened onto a field. The light had almost gone, and the air smelled of rain. "
+        text.string = String(repeating: paragraph + paragraph + "\n\n", count: 80) + "A sense of "
+        let range = NSRange(location: text.string.utf16.count, length: 0)
+        text.setSelectedRange(range)
+        text.scrollRangeToVisible(range)
+        try? await Task.sleep(for: .milliseconds(250))
+        let original = text.visibleRect
+        let caret = text.firstRect(forCharacterRange: range, actualRange: nil)
+        func stable() {
+            check(width() == initial && text.visibleRect == original, "Lookup moved the viewport")
+            check(text.firstRect(forCharacterRange: range, actualRange: nil) == caret, "Lookup moved the caret")
+        }
+        capture("lookup-start")
+        for command in ["j", "i", "j"] {
+            key(command, command: true)
+            stable()
+            try? await Task.sleep(for: .milliseconds(120))
+            stable()
+            check(editor.lookup?.page.words.isEmpty == false)
+            capture("lookup-\(command)")
+            key("\u{1b}")
+            stable()
+            check(editor.lookup == nil)
+        }
+        capture("lookup-end")
+        text.setSelectedRange(NSRange(location: range.location - 55, length: 12))
+        key("j", command: true)
+        try? await Task.sleep(for: .milliseconds(150))
+        capture("lookup-selection")
+        key("\u{1b}")
+        key(".", command: true)
+        key("j", command: true)
+        try? await Task.sleep(for: .milliseconds(150))
+        capture("lookup-focus")
+        print("Passed repeated lookups and dismissal at the end of a wrapped note")
+        return
+    }
     if CommandLine.arguments.contains("--count-only") {
         guard let corner = text.enclosingScrollView?.superview?.subviews.compactMap({ $0 as? WordCountCorner }).first,
               let view = NSApp.mainMenu?.item(withTitle: "View")?.submenu else { exit(1) }
@@ -382,7 +420,7 @@ func verify(_ editor: Editor) async {
     for _ in 0..<100 where editor.lookup?.loading == true { try? await Task.sleep(for: .milliseconds(5)) }
     check(editor.lookup?.page.words.count == 8)
     let firstLookup = editor.lookup
-    check(width() < initial, "Helper did not open")
+    check(width() == initial, "Word lookup resized the editor")
     capture("both")
     guard let view = window.contentView, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
     view.cacheDisplay(in: view.bounds, to: image)
@@ -410,7 +448,7 @@ func verify(_ editor: Editor) async {
     key(".", command: true)
     text.setSelectedRange(NSRange(location: 0, length: 0))
     key(".", command: true)
-    check(editor.lookup == nil && width() < initial && text.string == prefix, "Focus restored stale results")
+    check(editor.lookup == nil && width() == initial && text.string == prefix, "Focus restored stale results")
     key("\u{1b}")
     text.selectAll(nil)
     let selection = text.selectedRange()
@@ -457,7 +495,7 @@ func verify(_ editor: Editor) async {
     let expanded = width()
     text.setSelectedRange(NSRange(location: 0, length: 0))
     key("j", command: true)
-    check(width() < expanded)
+    check(width() == expanded)
     text.setSelectedRange(NSRange(location: 1, length: 0))
     check(width() == expanded && text.string == prefix, "Stale word choices")
     guard let picker = window.toolbar?.items.compactMap({ $0 as? NSMenuToolbarItem }).first else { exit(1) }
