@@ -16,6 +16,8 @@ Check a box only after recording how you verified it. For skipped work, record t
 
 ## Development workflow
 
+Build 20: `testReuseBlankNote` passed repeated ⌘N on a blank draft, reopening a whitespace-only draft from another note, and creating a fresh draft when a real note has the title “New Note”. Existing duplicate drafts remain untouched.
+
 Build 19: switched to a lighter Gaussian blur. The focused privacy check passed. Inspected dark and white captures, including rapid reversal and the clear editor after reactivation.
 
 Build 18: `--verify --capture --privacy-only` switched to Finder and back with an isolated draft. Checked title privacy during autosave, selection, scroll position and editor focus. Inspected the inactive dark window, reversal, and White Mode in Focus Mode with injected Reduce Motion. System Reduce Motion, modal dialogs, Mission Control and VoiceOver remain untested.

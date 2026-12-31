@@ -309,6 +309,30 @@ final class EditorTests: XCTestCase {
     }
 
     @MainActor
+    func testReuseBlankNote() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
+        app.launch()
+        let draft = app.textViews["draft"]
+        let blanks = app.buttons.matching(identifier: "note-New Note")
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertEqual(blanks.count, 1)
+        draft.typeText("Saved draft")
+        app.typeKey("n", modifierFlags: .command)
+        draft.typeText("  ")
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertEqual(draft.value as? String, "  ")
+        app.buttons["note-Saved draft"].firstMatch.click()
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertEqual(draft.value as? String, "  ")
+        XCTAssertEqual(blanks.count, 1)
+        app.typeText("New Note\nReal content")
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertEqual(draft.value as? String, "")
+        XCTAssertEqual(blanks.count, 2)
+    }
+
+    @MainActor
     func testSwitchAndRelaunch() throws {
         let app = XCUIApplication()
         app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString

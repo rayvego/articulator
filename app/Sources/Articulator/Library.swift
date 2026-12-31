@@ -108,6 +108,22 @@ final class Library: ObservableObject {
         return body
     }
 
+    func blankNote(in folder: String?) throws -> Int64? {
+        try database.read { db in
+            let candidates = try Row.fetchCursor(db, sql: """
+                SELECT id, body FROM note
+                WHERE trashed = 0 AND folder IS ? AND title = 'New Note'
+                ORDER BY id DESC
+                """, arguments: [folder])
+            while let row = try candidates.next() {
+                // A writer can also use “New Note” as an actual first line.
+                let body: String = row["body"]
+                if body.allSatisfy(\.isWhitespace) { return row["id"] }
+            }
+            return nil
+        }
+    }
+
     func create(in folder: String?) throws {
         let id = try database.write { db in
             try db.execute(sql: "INSERT INTO note(folder) VALUES (?)", arguments: [folder])

@@ -689,7 +689,15 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     private func create(in folder: String?) {
         guard flush() else { return }
+        if folder == library.current.folder && text.string.allSatisfy(\.isWhitespace) {
+            window.makeFirstResponder(text)
+            return
+        }
         do {
+            if let blank = try library.blankNote(in: folder) {
+                open(blank)
+                return
+            }
             try library.create(in: folder)
             display("")
         } catch { showError("Couldn’t create a note", error) }

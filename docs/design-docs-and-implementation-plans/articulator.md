@@ -4,7 +4,7 @@ Read this and the [implementation plan](articulator-plan.md) at the start of eac
 
 Articulator is a native Mac notes app. You can write, save, and reopen notes without a model or a network connection. Writing assistance runs only when you ask for it.
 
-**Version 1.2 (build 19).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. Craft is deferred. The helper lists only the three available writing commands.
+**Version 1.2 (build 20).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. Craft is deferred. The helper lists only the three available writing commands.
 
 Ship no vocabulary lists. For each applicable request, use the corresponding local Markdown file in `~/Library/Application Support/Articulator/Lexicon/` if present. The author's files are symlinks to the Rayvel lexicon. Without a file, use Gemini’s general vocabulary. Never package private Markdown, definitions, or source examples.
 
@@ -77,7 +77,7 @@ The center is a plain text editor. The left sidebar holds saved notes and folder
 
 ### Local notes
 
-Open the last selected note at launch. Start with a blank note on first use. Use the first nonempty line for the title and show "New Note" when blank. Create a note with ⌘N or the compose button. By default it belongs to the current folder. Keep one level of folders and a general Notes section. Drag a note onto a folder heading or any note in the destination folder, or use the note's context menu.
+Open the last selected note at launch. Start with a blank note on first use. Use the first nonempty line for the title and show "New Note" when blank. ⌘N and the compose button reuse a blank note in the current folder before creating one. A folder’s plus button follows the same rule in that folder. Whitespace alone counts as blank. Keep one level of folders and a general Notes section. Drag a note onto a folder heading or any note in the destination folder, or use the note's context menu.
 
 Use File → Move Note to Trash, or right-click a note and choose Move to Trash. Deleting the last note opens a blank note. Trash appears in the sidebar when it contains notes and never empties automatically. Restore opens the note in its original folder, or in Notes if the folder is gone. Permanent deletion requires confirmation.
 
