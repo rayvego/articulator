@@ -278,7 +278,11 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     private(set) var lookup: WordSession?
     private let access = WordAccess()
     private var invocation = UUID()
-    private var priorPanels: (notes: Bool, helper: Bool)?
+    private var priorPanels: (notes: Bool, helper: Bool)? {
+        didSet { updateWordCount() }
+    }
+    private var wordCount: WordCountCorner?
+    private var showWordCount: Bool { !library.preferences.bool(forKey: "hideWordCount") }
 
     init(library: Library) throws {
         self.library = library
@@ -316,7 +320,12 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         scroll.documentView = text
 
         let page = NSViewController()
-        page.view = scroll
+        page.view = NSView(frame: window.contentView!.bounds)
+        scroll.frame = page.view.bounds
+        scroll.autoresizingMask = [.width, .height]
+        page.view.addSubview(scroll)
+        wordCount = WordCountCorner(text: text, page: page.view)
+        updateWordCount()
         split.splitView.isVertical = true
         notes.minimumThickness = 210
         notes.maximumThickness = 320
@@ -350,6 +359,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     func setPrivacy(_ hidden: Bool, reduceMotion: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) {
         guard covered != hidden else { return }
         covered = hidden
+        updateWordCount()
         updateTitle()
         privacy?.cover(hidden, animated: !reduceMotion)
         if hidden, let content = NSApp.modalWindow?.contentView, content.window !== window,
@@ -534,6 +544,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
     }
 
     func textDidChange(_ notification: Notification) {
+        wordCount?.refresh()
         lastEdit = .now
         if active != nil { dismiss() }
         dirty = true
@@ -547,6 +558,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
 
     func textViewDidChangeSelection(_ notification: Notification) {
         text.updateDividerSelection()
+        wordCount?.refresh()
         if active != nil && text.selectedRange() != target { dismiss() }
     }
 
@@ -623,6 +635,7 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         text.undoManager?.removeAllActions()
         text.setSelectedRange(NSRange(location: 0, length: 0))
         text.scrollToBeginningOfDocument(nil)
+        wordCount?.refresh()
         updateTitle()
         window.subtitle = ""
         window.makeFirstResponder(text)
@@ -747,6 +760,16 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         applyAppearance(white: white)
     }
 
+    private func updateWordCount() {
+        wordCount?.enabled = showWordCount && priorPanels == nil && !covered
+    }
+
+    @objc private func toggleWordCount(_ sender: NSMenuItem) {
+        library.preferences.set(showWordCount, forKey: "hideWordCount")
+        sender.state = showWordCount ? .on : .off
+        updateWordCount()
+    }
+
     private func installMenu() {
         let menu = NSMenu()
         func group(_ title: String) -> NSMenu {
@@ -777,9 +800,13 @@ final class Editor: NSObject, NSTextViewDelegate, NSWindowDelegate {
         }
         edit.addItem(.separator())
         edit.addItem(withTitle: "Italic", action: #selector(toggleItalic), keyEquivalent: "I").target = self
-        let whiteMode = group("View").addItem(withTitle: "White Mode", action: #selector(toggleWhiteMode(_:)), keyEquivalent: "")
+        let view = group("View")
+        let whiteMode = view.addItem(withTitle: "White Mode", action: #selector(toggleWhiteMode(_:)), keyEquivalent: "")
         whiteMode.target = self
         whiteMode.state = library.preferences.bool(forKey: "whiteMode") ? .on : .off
+        let count = view.addItem(withTitle: "Show Word Count", action: #selector(toggleWordCount(_:)), keyEquivalent: "")
+        count.target = self
+        count.state = showWordCount ? .on : .off
         let writing = group("Writing")
         writing.addItem(withTitle: "Gemini Access…", action: #selector(configureWords), keyEquivalent: "").target = self
         for (name, action, key) in [

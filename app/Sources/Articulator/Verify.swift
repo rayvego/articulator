@@ -156,6 +156,36 @@ func verify(_ editor: Editor) async {
         return text.enclosingScrollView?.frame.width ?? 0
     }
     let initial = width()
+    if CommandLine.arguments.contains("--count-only") {
+        guard let corner = text.enclosingScrollView?.superview?.subviews.compactMap({ $0 as? WordCountCorner }).first,
+              let view = NSApp.mainMenu?.item(withTitle: "View")?.submenu else { exit(1) }
+        let event = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, subtype: 0, data1: 0, data2: 0)!
+        text.string = "An evening walk\n\nThe streets were quiet. A few lights were still on."
+        text.setSelectedRange(NSRange(location: 0, length: 0))
+        corner.mouseEntered(with: event)
+        try? await Task.sleep(for: .milliseconds(150))
+        capture("count-total")
+        key("2", command: true)
+        view.performActionForItem(at: view.indexOfItem(withTitle: "White Mode"))
+        text.setSelectedRange(NSRange(location: 0, length: 15))
+        corner.mouseEntered(with: event)
+        try? await Task.sleep(for: .milliseconds(250))
+        capture("count-selected")
+        let toggle = view.indexOfItem(withTitle: "Show Word Count")
+        view.performActionForItem(at: toggle)
+        check(corner.subviews.first?.isHidden == true && view.item(at: toggle)?.state == .off)
+        view.performActionForItem(at: toggle)
+        corner.mouseExited(with: event)
+        check(corner.subviews.first?.isHidden == true)
+        key(".", command: true)
+        corner.mouseEntered(with: event)
+        try? await Task.sleep(for: .milliseconds(120))
+        check(width() > initial && corner.subviews.first?.isHidden == true)
+        capture("count-focus")
+        print("Passed word count preference, hover exit, keyboard focus and Focus Mode")
+        return
+    }
     if CommandLine.arguments.contains("--privacy-only") {
         let body = "A private draft\n" + String(repeating: "The first line of the story is still a secret.\n", count: 45)
         undo.beginUndoGrouping()

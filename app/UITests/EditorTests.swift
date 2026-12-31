@@ -309,6 +309,27 @@ final class EditorTests: XCTestCase {
     }
 
     @MainActor
+    func testWordCount() {
+        let app = XCUIApplication()
+        app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString
+        app.launch()
+        let draft = app.textViews["draft"]
+        draft.typeText("A _quiet_ day.\n---\nHello")
+        let count = app.staticTexts["word-count"]
+        let corner = draft.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.96))
+        draft.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).hover()
+        XCTAssertFalse(count.exists)
+        corner.hover()
+        XCTAssertTrue(count.waitForExistence(timeout: 2))
+        XCTAssertEqual(count.value as? String, "4 words")
+        app.typeKey(.leftArrow, modifierFlags: [.option, .shift])
+        let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1 of 4 words"), object: count)
+        wait(for: [selected], timeout: 2)
+        app.typeKey(".", modifierFlags: .command)
+        XCTAssertTrue(count.waitForNonExistence(timeout: 2))
+    }
+
+    @MainActor
     func testReuseBlankNote() {
         let app = XCUIApplication()
         app.launchEnvironment["ARTICULATOR_TEST_LIBRARY"] = UUID().uuidString

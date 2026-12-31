@@ -16,6 +16,8 @@ Check a box only after recording how you verified it. For skipped work, record t
 
 ## Development workflow
 
+Build 21: `testWordCount` passed pointer hover, italics, dividers, keyboard selection and Focus Mode. `--verify --capture --count-only` checked hover exit, the menu toggle and keyboard focus. Inspected complete windows in both appearances and Focus Mode. The count runs locally off the main thread while hovering. VoiceOver remains untested.
+
 Build 20: `testReuseBlankNote` passed repeated ⌘N on a blank draft, reopening a whitespace-only draft from another note, and creating a fresh draft when a real note has the title “New Note”. Existing duplicate drafts remain untouched.
 
 Build 19: switched to a lighter Gaussian blur. The focused privacy check passed. Inspected dark and white captures, including rapid reversal and the clear editor after reactivation.
