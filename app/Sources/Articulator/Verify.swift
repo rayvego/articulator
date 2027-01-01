@@ -115,7 +115,67 @@ private final class HideOthersProbe: NSObject {
 }
 
 @MainActor
+private func verifyTimestamps(_ fresh: Library) throws {
+    func dates(_ library: Library, _ id: Int64) throws -> (String?, String?) {
+        try library.database.read { db in
+            guard let row = try Row.fetchOne(db, sql: "SELECT created_at, updated_at FROM note WHERE id = ?", arguments: [id])
+                else { throw CocoaError(.fileNoSuchFile) }
+            return (row["created_at"], row["updated_at"])
+        }
+    }
+    let first = try dates(fresh, fresh.selected)
+    check(first.0 != nil && first.0 == first.1, "Initial note dates")
+    let db = try DatabaseQueue()
+    try Library.migrations(newLibrary: false).migrate(db, upTo: "trash")
+    try db.write { db in
+        try db.execute(sql: """
+            UPDATE note SET title = 'Existing note', body = 'Existing note' WHERE id = 1;
+            INSERT INTO note(title, body, trashed) VALUES ('Removed', 'Removed', 1);
+            """)
+    }
+    let library = try Library(database: db, preferences: fresh.preferences)
+    let old = try dates(library, 1)
+    let removed = try dates(library, 2)
+    check(old == (nil, nil) && removed == (nil, nil), "Invented legacy dates")
+    let body = try library.open(1)
+    check(body == "Existing note" && library.trash.first?.id == 2)
+    try db.write { try Draft(id: 1, body: "Edited").write($0) }
+    let edited = try dates(library, 1)
+    check(edited.0 == nil && edited.1?.hasSuffix("Z") == true, "Legacy edit dates")
+    _ = try library.discard(1)
+    let replacement = try dates(library, library.selected)
+    check(replacement.0 != nil && replacement.0 == replacement.1, "Replacement dates")
+    try library.create(in: nil)
+    let id = library.selected
+    let created = try dates(library, id)
+    check(created.0 != nil && created.0 == created.1, "New note dates")
+    let past = "2000-01-01T00:00:00.000Z"
+    try db.write { db in
+        try db.execute(sql: "UPDATE note SET updated_at = ? WHERE id = ?", arguments: [past, id])
+        try Draft(id: id, body: "").write(db)
+    }
+    let unchanged = try dates(library, id)
+    check(unchanged == (created.0, past), "Unchanged save changed dates")
+    try db.write { try Draft(id: id, body: "A draft").write($0) }
+    let changed = try dates(library, id)
+    check(changed.0 == created.0 && (changed.1 ?? "") > past, "Creation date changed or edit missed")
+    try library.addFolder("Drafts")
+    try library.move(id, to: "Drafts")
+    _ = try library.discard(id)
+    _ = try library.restore(id)
+    let reopened = try Library(database: db, preferences: fresh.preferences)
+    let retained = try dates(reopened, id)
+    check(retained == changed, "Move, Trash or relaunch changed dates")
+    print("Passed legacy and fresh note timestamps, edits, unchanged saves, Trash and reopen")
+}
+
+@MainActor
 func verify(_ editor: Editor) async {
+    if CommandLine.arguments.contains("--timestamps-only") {
+        do { try verifyTimestamps(editor.library) }
+        catch { print(error); exit(1) }
+        return
+    }
     if CommandLine.arguments.contains("--click-only") {
         await verifyClick(editor)
         return

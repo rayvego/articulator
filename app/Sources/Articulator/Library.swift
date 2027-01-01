@@ -26,7 +26,12 @@ struct Draft: Sendable {
     }
 
     func write(_ db: Database) throws {
-        try db.execute(sql: "UPDATE note SET body = ?, title = ? WHERE id = ? AND trashed = 0", arguments: [body, title, id])
+        try db.execute(sql: """
+            UPDATE note SET body = :body, title = :title,
+                updated_at = CASE WHEN body IS NOT :body THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                                  ELSE updated_at END
+            WHERE id = :id AND trashed = 0
+            """, arguments: ["body": body, "title": title, "id": id])
         guard db.changesCount == 1 else { throw CocoaError(.fileNoSuchFile) }
     }
 }
@@ -61,9 +66,7 @@ final class Library: ObservableObject {
         return try Library(database: queue, preferences: preferences)
     }
 
-    init(database: DatabaseQueue, preferences: UserDefaults) throws {
-        self.database = database
-        self.preferences = preferences
+    static func migrations(newLibrary: Bool) -> DatabaseMigrator {
         var migrations = DatabaseMigrator()
         migrations.registerMigration("notes") { db in
             try db.execute(sql: """
@@ -80,7 +83,34 @@ final class Library: ObservableObject {
         migrations.registerMigration("trash") { db in
             try db.execute(sql: "ALTER TABLE note ADD COLUMN trashed INTEGER NOT NULL DEFAULT 0")
         }
-        try migrations.migrate(database)
+        migrations.registerMigration("noteTimestamps") { db in
+            try db.execute(sql: """
+                ALTER TABLE note ADD COLUMN created_at TEXT;
+                ALTER TABLE note ADD COLUMN updated_at TEXT;
+                CREATE TRIGGER timestamp_new_note AFTER INSERT ON note
+                BEGIN
+                    UPDATE note SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+                                    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                    WHERE id = NEW.id;
+                END;
+                """)
+            // Only the initial blank note created during this launch has a known date.
+            if newLibrary {
+                try db.execute(sql: """
+                    UPDATE note SET created_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+                                    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+                    WHERE id = 1
+                    """)
+            }
+        }
+        return migrations
+    }
+
+    init(database: DatabaseQueue, preferences: UserDefaults) throws {
+        self.database = database
+        self.preferences = preferences
+        let newLibrary = try database.read { try !$0.tableExists("note") }
+        try Self.migrations(newLibrary: newLibrary).migrate(database)
         let (list, removed, names, last) = try database.read { db in
             (try NoteSummary.fetchAll(db, sql: "SELECT id, title, folder FROM note WHERE trashed = 0 ORDER BY id DESC"),
              try NoteSummary.fetchAll(db, sql: "SELECT id, title, folder FROM note WHERE trashed = 1 ORDER BY id DESC"),

@@ -4,7 +4,7 @@ Read this and the [implementation plan](articulator-plan.md) at the start of eac
 
 Articulator is a native Mac notes app. You can write, save, and reopen notes without a model or a network connection. Writing assistance runs only when you ask for it.
 
-**Version 1.2 (build 22).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. Craft is deferred. The helper lists only the three available writing commands.
+**Version 1.2 (build 23).** Daily use starts with local notes, folders, Trash, Focus Mode, word and phrase lookup, and clarity rewrites. Craft is deferred. The helper lists only the three available writing commands.
 
 Ship no vocabulary lists. For each applicable request, use the corresponding local Markdown file in `~/Library/Application Support/Articulator/Lexicon/` if present. The author's files are symlinks to the Rayvel lexicon. Without a file, use Gemini’s general vocabulary. Never package private Markdown, definitions, or source examples.
 
@@ -78,6 +78,8 @@ For example, "He was remarkably confident for someone who was consistently wrong
 The center is a plain text editor. The left sidebar holds saved notes and folders. The right sidebar holds the helper. Both can collapse so the editor can occupy the window. Notes save locally and automatically.
 
 ### Local notes
+
+Store `created_at` and `updated_at` as UTC ISO 8601 timestamps with milliseconds. Both start when a note is created. Only a saved change to the body advances `updated_at`. Leave unknown dates on older notes null. Reusing a blank note preserves its original creation date.
 
 Open the last selected note at launch. Start with a blank note on first use. Use the first nonempty line for the title and show "New Note" when blank. ⌘N and the compose button reuse a blank note in the current folder before creating one. A folder’s plus button follows the same rule in that folder. Whitespace alone counts as blank. Keep one level of folders and a general Notes section. Drag a note onto a folder heading or any note in the destination folder, or use the note's context menu.
 
